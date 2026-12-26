@@ -8,6 +8,8 @@ import app.tubenest.download.DownloadQueue
 import app.tubenest.download.Engine
 import app.tubenest.download.Publisher
 import app.tubenest.download.WarmUpJob
+import app.tubenest.tube.Deck
+import app.tubenest.tube.Tube
 import app.tubenest.watch.RuleStore
 import app.tubenest.watch.Watch
 import coil3.ImageLoader
@@ -29,6 +31,9 @@ class App : Application(), SingletonImageLoader.Factory {
     val engine by lazy { Engine(this, settings, scope) }
     val rules by lazy { RuleStore(this, settings) }
     val watch by lazy { Watch(this, rules) }
+    val tube by lazy { Tube(watch) }
+    /** Used from the main thread only. */
+    val deck by lazy { Deck(watch, tube, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
     val notices by lazy { Notices(this) }
     val publisher by lazy { Publisher(this) }
     val queue by lazy { DownloadQueue(this, db.downloads(), settings, engine, publisher, scope, notices) }

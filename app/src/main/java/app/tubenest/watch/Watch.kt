@@ -23,28 +23,42 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import app.tubenest.BuildConfig
 import app.tubenest.core.Playing
 import app.tubenest.core.Site
 import app.tubenest.core.WatchLinks
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.IOException
 
 /**
- * YouTube's and YouTube Music's own sites, shown inside the app. It lives as long as the app does, so what plays goes on
- * while other pages, or other apps, are in front. Main thread only.
+ * YouTube's and YouTube Music's own sites as an engine: they answer questions ([ask]) and play ([load]), but only their
+ * picture is ever seen. It lives as long as the app does, so what plays goes on while other pages, or other apps, are in front.
+ * Main thread only.
  */
 class Watch(private val app: Context, private val rules: RuleStore) {
     /** One site's browser, and what the screen around it has to know. */
     class Page(val site: Site, val web: WebView) {
-        var progress by mutableIntStateOf(0)
         var failed by mutableStateOf(false)
-        var canGoBack by mutableStateOf(false)
+        /** It wants something from the person first, like Google's sign-in or consent, so it has to be shown as it is. */
+        var atDoor by mutableStateOf(false)
+        /** Its scripts run. Until then, what it is told waits in [waiting]. */
+        internal var ready = false
+        internal val waiting = ArrayList<String>()
+        /** What plays, as asked for by [load]. */
+        internal var loaded: String? = null
+        internal var loadedAt = 0L
         internal val scripts = ArrayList<ScriptHandler>()
         internal var playing: Playing? = null
         /** Kept going until then. Between two videos nothing plays for a moment, and a page that is put to sleep never starts the next. */
@@ -63,10 +77,14 @@ class Watch(private val app: Context, private val rules: RuleStore) {
         private set
     var trouble by mutableStateOf<Trouble?>(null)
         private set
-    /** A video that asked for the whole screen. */
-    var fullScreen by mutableStateOf<View?>(null)
-        private set
-    private var leaveFullScreen: WebChromeClient.CustomViewCallback? = null
+
+    /** Moves by so many places in the list of what plays. Set by whoever has that list. */
+    var skip: (Int) -> Unit = {}
+    /** A video or song played to its end. */
+    var onEnded: (Playing) -> Unit = {}
+
+    private val asked = HashMap<Int, CompletableDeferred<JSONObject>>()
+    private var questions = 0
 
     private val now = MutableStateFlow<Playing?>(null)
     val playing: StateFlow<Playing?> = now
@@ -78,12 +96,8 @@ class Watch(private val app: Context, private val rules: RuleStore) {
     private var gaps = 0
     private val later = Handler(Looper.getMainLooper())
 
-    var hideShorts = true
-        set(value) {
-            if (field == value) return
-            field = value
-            pages.values.forEach { script(it); it.run("shorts($value)") }
-        }
+    /** Starts a site's page before it is needed, because that takes a few seconds. */
+    fun warm(site: Site) { if (site !in pages && trouble == null) create(site) }
 
     fun show(site: Site) {
         if (site !in pages) create(site)
@@ -93,30 +107,56 @@ class Watch(private val app: Context, private val rules: RuleStore) {
 
     /** Back to the app's own pages. What plays goes on. */
     fun close() {
-        endFullScreen()
         open = null
         arrange()
     }
 
-    /** False when there was nothing to go back to inside the site. */
-    fun back(): Boolean {
-        if (fullScreen != null) { endFullScreen(); return true }
-        val page = pages[open] ?: return false
-        if (!page.web.canGoBack()) return false
-        page.web.goBack()
-        return true
+    fun retry(page: Page) { page.failed = false; page.atDoor = false; page.ready = false; page.web.loadUrl(page.site.engine) }
+
+    /** Sends a question to YouTube the way its own page does. Throws an [IOException] when there's no answer. */
+    suspend fun ask(site: Site, endpoint: String, body: JSONObject): JSONObject = withContext(Dispatchers.Main.immediate) {
+        val page = pages[site] ?: create(site) ?: throw IOException("no page")
+        if (page.failed) retry(page)
+        val id = ++questions
+        val answer = CompletableDeferred<JSONObject>()
+        asked[id] = answer
+        try {
+            page.run("ask($id, ${JSONObject.quote(endpoint)}, $body)")
+            withTimeoutOrNull(ANSWER_MS) { answer.await() } ?: throw IOException("no answer to $endpoint")
+        } finally { asked.remove(id) }
     }
 
-    fun retry(page: Page) { page.failed = false; page.web.loadUrl(page.web.url ?: page.site.home) }
+    /** Plays a video or song, in place of what the page played before. */
+    fun load(site: Site, id: String, atMs: Long = 0) {
+        val page = pages[site] ?: create(site) ?: return
+        if (page.failed) retry(page)
+        pages.values.forEach { if (it !== page && it.loaded != null) { it.run("pause()") } }
+        page.loaded = id
+        page.loadedAt = SystemClock.elapsedRealtime()
+        page.waiting.removeAll { it.startsWith("load(") }
+        front = site
+        page.wakeAnd("load(${JSONObject.quote(id)}, ${atMs / 1000.0})")
+    }
+
+    /** One of [Playing.levels], or "auto". */
+    fun quality(level: String) = tell("quality(${JSONObject.quote(level)})")
+    fun rate(rate: Float) = tell("rate($rate)")
+    /** The language of one of [Playing.captions], or null for none. */
+    fun captions(language: String?) = tell("captions(${language?.let(JSONObject::quote)})")
+    fun fill(on: Boolean) = tell("fill($on)")
+    private fun tell(call: String) { pages[front]?.run(call) }
+
+    /** Whose picture is on top. */
+    private var front: Site? = null
 
     fun play() = now.value?.page.wakeAnd("play()")
     fun pause() { now.value?.page?.run("pause()") }
     fun toggle() { if (now.value?.playing == true) pause() else play() }
-    fun next() = now.value?.page.wakeAnd("next()")
-    fun previous() = now.value?.page.wakeAnd("previous()")
+    fun next() = skip(1)
+    fun previous() = skip(-1)
     fun seek(ms: Long) { now.value?.page?.run("seek(${ms / 1000.0})") }
     fun stop() {
-        pages.values.forEach { it.run("stop()"); it.playing = null; it.awakeUntil = 0 }
+        pages.values.forEach { it.run("stop()"); it.playing = null; it.awakeUntil = 0; it.loaded = null }
         settle()
         arrange()
     }
@@ -126,8 +166,8 @@ class Watch(private val app: Context, private val rules: RuleStore) {
 
     /** Forgets the account and everything else YouTube has stored here. */
     fun clear() {
-        endFullScreen()
         open = null
+        front = null
         pages.values.forEach(::destroy)
         pages = emptyMap()
         settle()
@@ -144,19 +184,19 @@ class Watch(private val app: Context, private val rules: RuleStore) {
     }
 
     private val Playing.page get() = pages[site]
-    private fun Page.run(call: String) = web.evaluateJavascript("window.__tubenest && __tubenest.$call", null)
+    private fun Page.run(call: String) { if (ready) web.evaluateJavascript("window.__tubenest && __tubenest.$call", null) else waiting += call }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun create(site: Site) {
+    private fun create(site: Site): Page? {
         val web = try { WebView(MutableContextWrapper(box?.context ?: app)) } catch (e: RuntimeException) {
             Log.w(TAG, "no WebView", e)
             trouble = Trouble.NO_WEBVIEW
-            return
+            return null
         }
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             web.destroy()
             trouble = Trouble.OLD_WEBVIEW
-            return
+            return null
         }
         trouble = null
         web.layoutParams = FrameLayout.LayoutParams(-1, -1)
@@ -168,14 +208,16 @@ class Watch(private val app: Context, private val rules: RuleStore) {
             allowFileAccess = false
             allowContentAccess = false
         }
+        if (BuildConfig.BUILD_TYPE == "trial") WebView.setWebContentsDebuggingEnabled(true)
         val page = Page(site, web)
         web.webViewClient = Client(page)
-        web.webChromeClient = Chrome(page)
+        web.webChromeClient = Chrome()
         WebViewCompat.addWebMessageListener(web, "tubenest", WatchLinks.ORIGINS) { _, message, _, mainFrame, _ -> if (mainFrame) heard(page, message.data) }
         script(page)
         pages = pages + (site to page)
         box?.addView(web)
-        web.loadUrl(site.home)
+        web.loadUrl(site.engine)
+        return page
     }
 
     private fun script(page: Page) {
@@ -183,14 +225,29 @@ class Watch(private val app: Context, private val rules: RuleStore) {
         page.scripts.clear()
         fun asset(name: String) = app.assets.open("watch/$name").bufferedReader().readText()
         // Each part in a function of its own, so that they can't disturb the page or each other.
-        val clean = "(() => { const RULES = ${rules.json()}; const HIDE_SHORTS = $hideShorts;\n${asset("clean.js")}\n})();"
+        val clean = "(() => { const RULES = ${rules.json()}; const HIDE_SHORTS = false;\n${asset("clean.js")}\n})();"
         val bridge = "if (window === top) (() => {\n${asset("bridge.js")}\n})();"
         listOf(clean, bridge).forEach { page.scripts += WebViewCompat.addDocumentStartJavaScript(page.web, it, WatchLinks.ORIGINS) }
     }
 
     private fun heard(page: Page, json: String?) {
         if (pages[page.site] !== page) return
-        val p = Playing.parse(page.site, json)
+        val o = try { JSONObject(json ?: return) } catch (e: JSONException) { return }
+        when {
+            o.has("ready") -> {
+                page.ready = true
+                // A page that started anew has to be told again.
+                if (page.waiting.none { it.startsWith("load(") }) page.loaded?.let { page.run("load(${JSONObject.quote(it)}, ${(page.playing?.positionMs ?: 0) / 1000.0})") }
+                page.waiting.toList().also { page.waiting.clear() }.forEach { page.run(it) }
+                return
+            }
+            o.has("ask") -> {
+                val to = asked[o.optInt("ask")] ?: return
+                o.optJSONObject("answer")?.let(to::complete) ?: to.completeExceptionally(IOException(o.optString("error")))
+                return
+            }
+        }
+        val p = Playing.parse(page.site, o)
         // One at a time.
         if (p?.playing == true && page.playing?.playing != true) pages.values.forEach { if (it !== page && it.playing?.playing == true) it.run("pause()") }
         val before = page.playing
@@ -199,6 +256,8 @@ class Watch(private val app: Context, private val rules: RuleStore) {
             later.postDelayed(::arrange, BETWEEN_MS + 100)
         }
         page.playing = p
+        if (page.loadedAt > 0 && p?.playing == true && !p.waiting) { Log.i(TAG, "${page.site} plays after ${SystemClock.elapsedRealtime() - page.loadedAt} ms"); page.loadedAt = 0 }
+        if (p != null && p.ended && before?.ended != true && p.id == page.loaded) onEnded(p)
         if (p == null && before != null && page.awake) {
             // Most likely the next video is loading. The controls stay meanwhile, and with them Android's permission to go on in the background.
             page.playing = before.copy(playing = false)
@@ -222,19 +281,20 @@ class Watch(private val app: Context, private val rules: RuleStore) {
     }
 
     /**
-     * The page in front is on top. One that only plays stays "visible" under it: moved off the screen or hidden, YouTube's player
+     * The one that plays is on top. One that only plays stays "visible" under it: moved off the screen or hidden, YouTube's player
      * notices, throws away what it has loaded and stalls for 15-20 seconds.
      */
     private fun arrange() {
         pages.values.forEach { p ->
             p.web.visibility = if (p.site == open || p.awake) View.VISIBLE else View.GONE
-            // Screen readers and the keyboard only reach the one in front.
-            p.web.importantForAccessibility = if (p.site == open) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-            if (p.site != open) p.web.clearFocus()
+            // Screen readers and the keyboard only reach what is really shown.
+            p.web.importantForAccessibility = if (p.site == open && p.atDoor) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            if (p.site != open || !p.atDoor) p.web.clearFocus()
         }
-        pages[open]?.web?.bringToFront()
+        val door = pages[open]?.takeIf { it.atDoor }
+        (door ?: pages[front])?.web?.bringToFront()
         box?.sync()
-        box?.descendantFocusability = if (open == null) ViewGroup.FOCUS_BLOCK_DESCENDANTS else ViewGroup.FOCUS_AFTER_DESCENDANTS
+        box?.descendantFocusability = if (door == null) ViewGroup.FOCUS_BLOCK_DESCENDANTS else ViewGroup.FOCUS_AFTER_DESCENDANTS
     }
 
     /** The view that holds the pages on this activity's screen. */
@@ -252,16 +312,9 @@ class Watch(private val app: Context, private val rules: RuleStore) {
 
     fun detach(old: WatchBox) {
         if (box !== old) return
-        endFullScreen()
         old.removeAllViews()
         pages.values.forEach { (it.web.context as MutableContextWrapper).baseContext = app }
         box = null
-    }
-
-    private fun endFullScreen() {
-        fullScreen = null
-        leaveFullScreen?.onCustomViewHidden()
-        leaveFullScreen = null
     }
 
     private fun destroy(page: Page) {
@@ -289,9 +342,12 @@ class Watch(private val app: Context, private val rules: RuleStore) {
             return if (ad) WebResourceResponse("text/plain", "utf-8", 204, "No Content", emptyMap(), ByteArray(0).inputStream()) else null
         }
 
-        override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) { page.failed = false }
-
-        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) { page.canGoBack = view.canGoBack() }
+        override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+            page.failed = false
+            page.atDoor = url != null && WatchLinks.ORIGINS.none { url.startsWith("$it/") }
+            if (page.atDoor) page.ready = false
+            arrange()
+        }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (request.isForMainFrame) page.failed = true
@@ -301,7 +357,6 @@ class Watch(private val app: Context, private val rules: RuleStore) {
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             Log.w(TAG, "${page.site} ended, crashed=${detail.didCrash()}")
             if (pages[page.site] !== page) return true
-            endFullScreen()
             pages = pages - page.site
             destroy(page)
             settle()
@@ -310,24 +365,15 @@ class Watch(private val app: Context, private val rules: RuleStore) {
         }
     }
 
-    private inner class Chrome(private val page: Page) : WebChromeClient() {
-        override fun onProgressChanged(view: WebView, newProgress: Int) { page.progress = newProgress }
-
+    private class Chrome : WebChromeClient() {
         /** Without this, videos show a grey play button before they start. */
         override fun getDefaultVideoPoster(): Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
-
-        override fun onShowCustomView(view: View, callback: CustomViewCallback) {
-            endFullScreen()
-            leaveFullScreen = callback
-            fullScreen = view
-        }
-
-        override fun onHideCustomView() { fullScreen = null; leaveFullScreen = null }
     }
 
     private companion object {
         const val TAG = "Watch"
         const val BETWEEN_MS = 25_000L
+        const val ANSWER_MS = 15_000L
         val AD_SERVERS = listOf("doubleclick.net", "googlesyndication.com", "googleadservices.com")
     }
 }

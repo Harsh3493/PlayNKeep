@@ -40,6 +40,13 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") // unsigned without the keystore folder
         }
+        // As fast as the real one, but in the place of the test app. For trying things on a phone that has the real one.
+        create("trial") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
     }
 
     // Each APK carries only its own CPU's engine (assets can't be split by CPU, so each is a build of its own).

@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.widget.Toast
+import app.tubenest.core.Site
 import app.tubenest.playback.play
 import app.tubenest.playback.rememberPlayerState
 import app.tubenest.ui.Adaptive
@@ -52,6 +53,7 @@ class MainActivity : ComponentActivity() {
         val app = App.of(this)
         // Do the slow parts before the first video, but let the opening animation finish first.
         app.scope.launch { delay(1_500); runCatching { app.engine.warm() } }
+        lifecycleScope.launch { delay(1_200); app.watch.warm(Site.YOUTUBE); delay(3_000); app.watch.warm(Site.MUSIC) }
         lifecycleScope.launch { delay(2_000); app.rules.refresh(); app.watch.rulesChanged() } // also what WarmUpJob fetched meanwhile
 
         setContent {

@@ -68,6 +68,24 @@ class AdRemovalTest {
         assertEquals("SyntaxError", o.getString("error"))
     }
 
+    /** Cutting ads out of an answer makes YouTube hold the video back, so it's asked for without them. */
+    @Test fun videosAreAskedForWithoutAds() {
+        val o = page(
+            builtIn,
+            """
+            const ask = { videoId: 'x', context: { client: {} }, playbackContext: { a: 1 } };
+            out.params = JSON.parse(JSON.stringify(ask)).params; out.untouched = !('params' in ask);
+            out.kept = JSON.parse(JSON.stringify({ ...ask, params: 'own' })).params;
+            out.other = JSON.stringify({ videoId: 'x', context: {} }); out.pretty = JSON.stringify([1], null, 1);
+            """,
+        )
+        assertEquals("eAFgAQ", o.getString("params"))
+        assertTrue(o.getBoolean("untouched"))
+        assertEquals("own", o.getString("kept"))
+        assertEquals("""{"videoId":"x","context":{}}""", o.getString("other"))
+        assertEquals("[\n 1\n]", o.getString("pretty"))
+    }
+
     @Test fun adsAndShortsAreHidden() {
         val o = page(builtIn, "const see = (id) => getComputedStyle(document.getElementById(id)).display; out.ad = see('ad'); out.shorts = see('shorts'); document.documentElement.classList.remove('nest-no-shorts'); out.shown = see('shorts');")
         assertEquals("none", o.getString("ad"))

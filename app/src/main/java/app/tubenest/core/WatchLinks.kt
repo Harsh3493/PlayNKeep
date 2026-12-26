@@ -4,8 +4,8 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /** The two sites that open inside the app. */
-enum class Site(val label: String, val home: String) {
-    YOUTUBE("YouTube", "https://m.youtube.com/"),
+enum class Site(val label: String, /** A page of it that plays nothing by itself. */ val engine: String) {
+    YOUTUBE("YouTube", "https://m.youtube.com/feed/library"),
     MUSIC("YouTube Music", "https://music.youtube.com/"),
 }
 
@@ -33,6 +33,19 @@ object WatchLinks {
 data class Playing(
     val site: Site, val id: String, val list: String?, val title: String, val author: String,
     val playing: Boolean, val positionMs: Long, val durationMs: Long, val wide: Boolean,
+    /** Wants to play, but is still loading. */
+    val waiting: Boolean = false,
+    val ended: Boolean = false,
+    val live: Boolean = false,
+    val bufferedMs: Long = 0,
+    val rate: Float = 1f,
+    /** YouTube's name of the picture quality that is showing, and of those there are, best first, with their labels. */
+    val level: String = "",
+    val levels: List<Pair<String, String>> = emptyList(),
+    /** Language codes and names. */
+    val captions: List<Pair<String, String>> = emptyList(),
+    /** Why it can't be played. */
+    val error: String = "",
 ) {
     /** What the download sheet gets. */
     val link: String get() = (if (site == Site.MUSIC) "https://music.youtube.com" else "https://www.youtube.com") + "/watch?v=$id" + (list?.let { "&list=$it" } ?: "")
@@ -42,12 +55,16 @@ data class Playing(
         private val LIST = Regex("""[\w-]+""")
 
         /** Null when nothing is playing. The page isn't trusted, so everything is checked. */
-        fun parse(site: Site, json: String?): Playing? {
-            val o = try { JSONObject(json ?: return null) } catch (e: JSONException) { return null }
+        fun parse(site: Site, json: String?): Playing? = try { json?.let { parse(site, JSONObject(it)) } } catch (e: JSONException) { null }
+
+        fun parse(site: Site, o: JSONObject): Playing? {
+            fun pairs(key: String) = o.optJSONArray(key)?.let { a -> (0 until minOf(a.length(), 200)).mapNotNull { i -> a.optJSONArray(i)?.let { it.optString(0).take(60) to it.optString(1).take(100) } } }.orEmpty()
             fun ms(key: String) = (o.optDouble(key, 0.0).takeIf { it.isFinite() && it > 0 } ?: 0.0).times(1000).toLong()
             return Playing(
                 site, o.optString("id").takeIf(ID::matches) ?: return null, o.optString("list").takeIf(LIST::matches), o.optString("title").take(300), o.optString("author").take(300),
                 o.optBoolean("playing"), ms("position"), ms("duration"), o.optBoolean("wide", true),
+                o.optBoolean("waiting"), o.optBoolean("ended"), o.optBoolean("live"), ms("buffered"), o.optDouble("rate", 1.0).toFloat().takeIf { it > 0 } ?: 1f,
+                o.optString("level").take(60), pairs("levels"), pairs("captions"), o.optString("error").take(300),
             )
         }
     }

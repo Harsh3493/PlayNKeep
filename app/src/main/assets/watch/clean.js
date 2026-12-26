@@ -47,6 +47,14 @@ const anywhere = pruners('json-prune').map((r) => ({ ...r, url: () => true }));
 const fetched = pruners('json-prune-fetch-response');
 const requested = pruners('json-prune-xhr-response');
 
+// Asks for videos the way YouTube does for one that plays inside a list, which come without ads. When ads are only cut out of the
+// answer, YouTube holds the video back for as long as they would have run, up to 16 seconds.
+const write = JSON.stringify;
+JSON.stringify = function (o, ...more) {
+  try { if (inner(o) && typeof o.videoId === 'string' && inner(o.playbackContext) && inner(o.context) && !o.params) o = { ...o, params: 'eAFgAQ' }; } catch (e) {}
+  return write.call(this, o, ...more);
+};
+
 const parse = JSON.parse;
 JSON.parse = function (...a) { const o = parse.apply(this, a); try { prune(o, anywhere, ''); } catch (e) {} return o; };
 
