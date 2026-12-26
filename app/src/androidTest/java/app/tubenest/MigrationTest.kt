@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.tubenest.data.Db
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -33,6 +34,8 @@ class MigrationTest {
             assertNull(item.folder)
             assertNull(item.clip)
             org.junit.Assert.assertFalse(item.surround)
+            // Room checks the new tables against their classes when it opens them.
+            assertEquals(emptyList<Any>(), runBlocking { db.mine().observeAll(app.tubenest.core.Site.YOUTUBE).first() })
         } finally { db.close(); context.deleteDatabase(name) }
     }
 }

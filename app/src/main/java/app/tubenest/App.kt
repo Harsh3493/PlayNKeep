@@ -2,13 +2,16 @@ package app.tubenest
 
 import android.app.Application
 import android.content.Context
+import app.tubenest.core.Site
 import app.tubenest.data.Db
+import app.tubenest.data.Mine
 import app.tubenest.data.Settings
 import app.tubenest.download.DownloadQueue
 import app.tubenest.download.Engine
 import app.tubenest.download.Publisher
 import app.tubenest.download.WarmUpJob
 import app.tubenest.tube.Deck
+import app.tubenest.tube.Suggest
 import app.tubenest.tube.Tube
 import app.tubenest.watch.RuleStore
 import app.tubenest.watch.Watch
@@ -32,8 +35,20 @@ class App : Application(), SingletonImageLoader.Factory {
     val rules by lazy { RuleStore(this, settings) }
     val watch by lazy { Watch(this, rules) }
     val tube by lazy { Tube(watch) }
+    val mine by lazy { Mine(db.mine(), scope) }
+    val suggest by lazy { Suggest(tube, mine) }
     /** Used from the main thread only. */
-    val deck by lazy { Deck(watch, tube, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
+    val deck by lazy {
+        val main = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        Deck(watch, tube, main).also { d ->
+            d.onPlay = mine::watched
+            d.resumeAt = { site, item -> if (site == Site.YOUTUBE) mine.resumeAt(site, item.id) else 0 }
+            main.launch {
+                var saved = 0L
+                watch.playing.collect { p -> if (p != null && p.durationMs > 0 && kotlin.math.abs(p.positionMs - saved) > 5_000) { saved = p.positionMs; mine.position(p.site, p.id, p.positionMs, p.durationMs) } }
+            }
+        }
+    }
     val notices by lazy { Notices(this) }
     val publisher by lazy { Publisher(this) }
     val queue by lazy { DownloadQueue(this, db.downloads(), settings, engine, publisher, scope, notices) }

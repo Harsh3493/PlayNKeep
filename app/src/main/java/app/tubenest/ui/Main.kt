@@ -43,7 +43,7 @@ fun Main(watch: Watch, s: AppSettings, player: PlayerState, onLink: (String) -> 
             Shell(s, player, place, { place = it }, onLink)
         }
         // Under the pages when it isn't open, because a video that is taken off the screen stalls.
-        WatchLayer(watch, app.tube, app.deck, s, frame, onLink, { place = Place(Screen.LIBRARY) }, Modifier.zIndex(if (site == null) 0f else 2f))
+        WatchLayer(watch, app.tube, app.deck, app.mine, app.suggest, s, frame, onLink, { place = Place(Screen.LIBRARY) }, Modifier.zIndex(if (site == null) 0f else 2f))
         Box(Modifier.zIndex(3f)) { DownloadButton(watch, s.floatingDownload, frame.full, roomBelow(site, LocalWindowShape.current.rail, app.deck.queue != null && frame.small), onLink) }
     }
 }

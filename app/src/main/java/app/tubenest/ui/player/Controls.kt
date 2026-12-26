@@ -75,9 +75,11 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import app.tubenest.core.Playing
 import app.tubenest.tube.Deck
 import app.tubenest.ui.tube.Red
+import app.tubenest.ui.tube.Still
 import app.tubenest.watch.Watch
 import kotlinx.coroutines.delay
 
@@ -100,7 +102,9 @@ fun Controls(watch: Watch, deck: Deck, state: FrameState, now: Playing?, onMenu:
     val haptics = LocalHapticFeedback.current
     val current by rememberUpdatedState(now)
     val ended = now?.ended == true
-    val over = shown || ended || seeking != null
+    val next = deck.upNext.takeIf { deck.countdown != null }
+    val over = (shown || ended || seeking != null) && next == null
+    LifecycleStartEffect(state.small) { deck.seen = !state.small; onStopOrDispose { deck.seen = false } }
 
     LaunchedEffect(shown, touched, now?.playing, seeking) { if (shown && now?.playing == true && seeking == null) { delay(3_000); shown = false } }
     LaunchedEffect(skipped, skippedAt) { if (skipped != 0) { delay(800); skipped = 0 } }
@@ -182,7 +186,19 @@ fun Controls(watch: Watch, deck: Deck, state: FrameState, now: Playing?, onMenu:
                 }
             }
         }
-        if (!over && (now == null || now.waiting)) CircularProgressIndicator(Modifier.align(Alignment.Center).size(48.dp), Color.White, strokeWidth = 3.dp)
+        if (next != null) Row(Modifier.fillMaxSize().background(Color(0xE6000000)).padding(16.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+            Still(next, Modifier.weight(0.45f), 8.dp)
+            Column(Modifier.weight(0.55f), Arrangement.spacedBy(8.dp)) {
+                Text("Up next in ${deck.countdown}", color = Color(0xFFCCCCCC), style = MaterialTheme.typography.bodySmall)
+                Text(next.title, color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Close" to deck::cancelNext, "Play now" to { deck.skip(1) }).forEachIndexed { i, (label, act) ->
+                        Box(Modifier.height(36.dp).clip(CircleShape).background(if (i == 1) Color.White else Color(0x33FFFFFF)).clickable(role = Role.Button) { act() }.padding(horizontal = 14.dp), Alignment.Center) { Text(label, color = if (i == 1) Color.Black else Color.White, style = MaterialTheme.typography.labelLarge) }
+                    }
+                }
+            }
+        }
+        if (!over && next == null && (now == null || now.waiting)) CircularProgressIndicator(Modifier.align(Alignment.Center).size(48.dp), Color.White, strokeWidth = 3.dp)
         if (now?.error?.isNotEmpty() == true) Text(now.error, Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 32.dp, vertical = 56.dp), Color.White, style = MaterialTheme.typography.bodyMedium)
         if (skipped != 0) Skipped(skipped, Modifier.align(if (skipped < 0) Alignment.CenterStart else Alignment.CenterEnd))
         if (fast) Row(Modifier.align(Alignment.TopCenter).padding(top = 14.dp).clip(CircleShape).background(Color(0x99000000)).padding(horizontal = 14.dp, vertical = 6.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {

@@ -30,7 +30,7 @@ class WatchLinksTest {
     @Test fun otherAppsAreIgnored() = all(IGNORE, "intent://www.youtube.com/#Intent;package=com.google.android.youtube;end", "vnd.youtube:jNQXAC9IVRw", "market://details?id=x", "javascript:alert(1)", "file:///data/x", "", "about:blank")
 
     @Test fun onlyTheTwoSitesGetScripts() {
-        assertTrue(Site.YOUTUBE.home.startsWith("https://m.youtube.com"))
+        assertTrue(Site.YOUTUBE.engine.startsWith("https://m.youtube.com"))
         assertEquals(setOf("https://m.youtube.com", "https://www.youtube.com", "https://music.youtube.com"), WatchLinks.ORIGINS)
     }
 

@@ -131,7 +131,7 @@ fun BoxScope.PlayerFrame(state: FrameState, spots: Spots, onAway: () -> Unit, mo
     }
     // Its buttons keep their size, so they aren't drawn as part of the picture.
     if (state.small) Box(
-        Modifier.then(size(spots.small)).graphicsLayer {
+        modifier.then(size(spots.small)).graphicsLayer {
             translationX = spots.small.left + state.push
             translationY = lerp(spots.large.top, spots.small.top, state.progress)
             alpha = ((state.progress - 0.8f) * 5f).coerceIn(0f, 1f)

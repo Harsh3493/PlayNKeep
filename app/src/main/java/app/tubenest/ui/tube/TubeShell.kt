@@ -1,6 +1,12 @@
 package app.tubenest.ui.tube
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +69,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -74,17 +81,16 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.tubenest.core.Site
+import app.tubenest.data.Mine
 import app.tubenest.tube.Chip
 import app.tubenest.tube.Deck
 import app.tubenest.tube.Feed
 import app.tubenest.tube.Item
-import app.tubenest.tube.Shelf
+import app.tubenest.tube.Suggest
 import app.tubenest.tube.Tube
 import app.tubenest.tube.What
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import java.io.IOException
 
@@ -94,6 +100,7 @@ sealed interface Where {
     data class Results(val query: String) : Where
     data class Channel(val item: Item) : Where
     data class Playlist(val item: Item) : Where
+    data class Own(val page: MyPage) : Where
 }
 
 /** One page in the way back, with what it had loaded and how far it was scrolled. */
@@ -125,7 +132,7 @@ class Nav {
 val BAR = 48.dp
 
 @Composable
-fun TubeShell(nav: Nav, tube: Tube, deck: Deck, actions: Actions, shorts: Boolean, onLeave: () -> Unit, home: suspend () -> Feed, subs: @Composable () -> Unit, you: @Composable () -> Unit) {
+fun TubeShell(nav: Nav, tube: Tube, deck: Deck, mine: Mine, suggest: Suggest, actions: Actions, shorts: Boolean, onLeave: () -> Unit, onDownloads: () -> Unit) {
     val scope = rememberCoroutineScope()
     val c = MaterialTheme.colorScheme
     BackHandler { if (!nav.back()) onLeave() }
@@ -134,13 +141,14 @@ fun TubeShell(nav: Nav, tube: Tube, deck: Deck, actions: Actions, shorts: Boolea
         Box(Modifier.weight(1f)) {
             when (val w = stop.where) {
                 is Where.Tab -> when (w.n) {
-                    0 -> TubeHome(stop, tube, scope, actions, shorts, home) { nav.go(Where.Search("")) }
-                    1 -> subs()
-                    else -> you()
+                    0 -> TubeHome(stop, tube, scope, actions, shorts, suggest::home) { nav.go(Where.Search("")) }
+                    1 -> SubsPage(stop, mine, suggest, scope, actions, shorts)
+                    else -> YouPage(mine, { nav.go(Where.Own(it)) }, actions, onDownloads)
                 }
-                is Where.Search -> SearchPage(Site.YOUTUBE, w.start, tube, { nav.back() }) { nav.replace(Where.Results(it)) }
+                is Where.Search -> SearchPage(Site.YOUTUBE, w.start, tube, mine, { nav.back() }) { nav.replace(Where.Results(it)) }
+                is Where.Own -> MyListPage(w.page, stop, mine, deck, actions) { nav.back() }
                 is Where.Results -> Results(stop, w.query, tube, scope, actions, shorts, { nav.back() }) { nav.go(Where.Search(w.query)) }
-                is Where.Channel -> ChannelPage(stop, w.item, tube, scope, actions, shorts) { nav.back() }
+                is Where.Channel -> ChannelPage(stop, w.item, tube, mine, scope, actions, shorts) { nav.back() }
                 is Where.Playlist -> PlaylistPage(stop, w.item, tube, deck, scope, actions) { nav.back() }
             }
         }
@@ -164,14 +172,6 @@ private fun androidx.compose.foundation.layout.RowScope.Tab(icon: ImageVector, o
 fun Press(icon: ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick), Alignment.Center) { Icon(icon, label, Modifier.size(24.dp)) }
 
 private val TOPICS = listOf("Music" to "music videos", "News" to "news today", "Live" to "live", "Movies" to "movie trailers", "Comedy" to "comedy", "Cooking" to "cooking recipes", "Sport" to "sports highlights", "Travel" to "travel vlog", "Podcasts" to "podcast", "Learning" to "documentary")
-
-/** Before anything is known about the person: a little of everything. */
-suspend fun mixed(tube: Tube): Feed = coroutineScope {
-    val all = listOf("music videos", "news today", "comedy", "movie trailers").map { q -> async { try { tube.search(Site.YOUTUBE, q).items.filter { it.what == What.VIDEO } } catch (e: IOException) { emptyList() } } }.map { it.await() }
-    if (all.all { it.isEmpty() }) throw IOException("nothing")
-    val items = (0 until 12).flatMap { i -> all.mapNotNull { it.getOrNull(i) } }
-    Feed(listOf(Shelf("", items.distinctBy { it.id })))
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -224,7 +224,7 @@ private fun Results(stop: Stop, query: String, tube: Tube, scope: CoroutineScope
 }
 
 @Composable
-private fun ChannelPage(stop: Stop, item: Item, tube: Tube, scope: CoroutineScope, actions: Actions, shorts: Boolean, onBack: () -> Unit) = Column {
+private fun ChannelPage(stop: Stop, item: Item, tube: Tube, mine: Mine, scope: CoroutineScope, actions: Actions, shorts: Boolean, onBack: () -> Unit) = Column {
     val chip = stop.chip
     val feed = stop.feeds.getOrPut(chip?.label.orEmpty()) { FeedState(scope, { tube.page(Site.YOUTUBE, item.id, chip?.params) }, { tube.more(Site.YOUTUBE, "browse", it) }) }
     val header = stop.feeds[""]?.feed?.header
@@ -245,6 +245,10 @@ private fun ChannelPage(stop: Stop, item: Item, tube: Tube, scope: CoroutineScop
                 }
             }
             if (!h?.about.isNullOrEmpty()) Text(h!!.about, Modifier.padding(horizontal = 12.dp), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+            val subscribed = mineOf(mine, Mine.SUBSCRIPTIONS, Site.YOUTUBE).any { it.id == item.id }
+            Pill(if (subscribed) "Subscribed" else "Subscribe", Modifier.fillMaxWidth().padding(12.dp, 12.dp, 12.dp, 4.dp), !subscribed) {
+                mine.toggle(Mine.SUBSCRIPTIONS, Site.YOUTUBE, item.copy(what = What.CHANNEL, title = h?.title ?: item.title, by = h?.by.orEmpty(), image = h?.image ?: item.image))
+            }
             val chips = stop.feeds[""]?.feed?.chips.orEmpty().filter { it.label != "Shorts" || shorts }
             if (chips.isNotEmpty()) Chips(chips, chip?.label ?: chips.first().label, Modifier.padding(top = 8.dp)) { stop.chip = it.takeIf { c -> c.label != chips.first().label } }
         }
@@ -273,12 +277,14 @@ private fun PlaylistPage(stop: Stop, item: Item, tube: Tube, deck: Deck, scope: 
     }
 }
 
-/** Typing, with suggestions. [recent] are earlier searches. */
+/** Typing or speaking, with earlier searches and suggestions. */
 @Composable
-fun SearchPage(site: Site, start: String, tube: Tube, onBack: () -> Unit, recent: List<String> = emptyList(), onForget: (String) -> Unit = {}, onVoice: (() -> Unit)? = null, onSearch: (String) -> Unit) = Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+fun SearchPage(site: Site, start: String, tube: Tube, mine: Mine, onBack: () -> Unit, onSearch: (String) -> Unit) = Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
     var text by remember { mutableStateOf(TextFieldValue(start, TextRange(start.length))) }
     var found by remember { mutableStateOf(emptyList<String>()) }
     val focus = remember { FocusRequester() }
+    val recent = mineOf(mine, Mine.SEARCHES, site).map { it.title }
+    val context = LocalContext.current
     val c = MaterialTheme.colorScheme
     LaunchedEffect(Unit) { focus.requestFocus() }
     LaunchedEffect(text.text) {
@@ -287,7 +293,8 @@ fun SearchPage(site: Site, start: String, tube: Tube, onBack: () -> Unit, recent
         delay(120) // not for every letter while typing fast
         try { found = tube.suggest(site, t).first } catch (e: IOException) { /* typing goes on without */ }
     }
-    fun go(what: String) { if (what.isNotBlank()) onSearch(what.trim()) }
+    fun go(what: String) { if (what.isNotBlank()) { mine.searched(site, what.trim()); onSearch(what.trim()) } }
+    val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(::go) }
     Row(Modifier.fillMaxWidth().height(52.dp).padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Press(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack)
         Row(Modifier.weight(1f).height(38.dp).background(c.surfaceVariant, CircleShape).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -300,15 +307,18 @@ fun SearchPage(site: Site, start: String, tube: Tube, onBack: () -> Unit, recent
             }
             if (text.text.isNotEmpty()) Press(Icons.Rounded.Close, "Clear") { text = TextFieldValue("") }
         }
-        if (onVoice != null) Press(Icons.Rounded.Mic, "Speak", onClick = onVoice)
+        Press(Icons.Rounded.Mic, "Speak") {
+            try { voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)) }
+            catch (e: ActivityNotFoundException) { Toast.makeText(context, "This phone has no app for speaking a search.", Toast.LENGTH_SHORT).show() }
+        }
     }
     val old = text.text.isBlank()
     LazyColumn(Modifier.fillMaxSize()) {
-        items(if (old) recent else found) { s ->
+        items(if (old) recent else (recent.filter { it.startsWith(text.text.trim(), true) }.take(3) + found).distinct()) { s ->
             Row(Modifier.fillMaxWidth().clickable { go(s) }.heightIn(min = 48.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (old || s in recent) Icons.Rounded.History else Icons.Rounded.Search, null, Modifier.size(22.dp))
                 Text(s, Modifier.weight(1f).padding(horizontal = 18.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
-                if (old) Press(Icons.Rounded.Close, "Remove $s") { onForget(s) } else Press(Icons.Rounded.NorthWest, "Edit $s") { text = TextFieldValue(s, TextRange(s.length)) }
+                if (old) Press(Icons.Rounded.Close, "Remove $s") { mine.remove(Mine.SEARCHES, site, s) } else Press(Icons.Rounded.NorthWest, "Edit $s") { text = TextFieldValue(s, TextRange(s.length)) }
             }
         }
     }

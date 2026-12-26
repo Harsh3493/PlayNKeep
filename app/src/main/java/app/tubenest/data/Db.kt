@@ -99,9 +99,10 @@ interface DownloadDao {
     @Query("DELETE FROM downloads WHERE id = :id") suspend fun delete(id: Long)
 }
 
-@Database(entities = [DownloadItem::class], version = 5, exportSchema = false)
+@Database(entities = [DownloadItem::class, MineItem::class, MyList::class], version = 6, exportSchema = false)
 abstract class Db : RoomDatabase() {
     abstract fun downloads(): DownloadDao
+    abstract fun mine(): MineDao
 
     companion object {
         private val PLAYLISTS = object : Migration(1, 2) {
@@ -126,7 +127,17 @@ abstract class Db : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE downloads ADD COLUMN surround INTEGER NOT NULL DEFAULT 0")
         }
 
+        private val MINE = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE mine (list INTEGER NOT NULL, site TEXT NOT NULL, id TEXT NOT NULL, what TEXT NOT NULL, title TEXT NOT NULL, author TEXT NOT NULL, authorId TEXT, image TEXT, avatar TEXT, info TEXT NOT NULL, " +
+                        "length TEXT NOT NULL, source TEXT, at INTEGER NOT NULL, positionMs INTEGER NOT NULL, durationMs INTEGER NOT NULL, PRIMARY KEY(list, site, id))",
+                )
+                db.execSQL("CREATE TABLE my_lists (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, site TEXT NOT NULL, name TEXT NOT NULL, at INTEGER NOT NULL)")
+            }
+        }
+
         fun open(context: Context, name: String = "tubenest.db"): Db =
-            Room.databaseBuilder(context, Db::class.java, name).addMigrations(PLAYLISTS, CLIPS, MISSING, SURROUND).build()
+            Room.databaseBuilder(context, Db::class.java, name).addMigrations(PLAYLISTS, CLIPS, MISSING, SURROUND, MINE).build()
     }
 }

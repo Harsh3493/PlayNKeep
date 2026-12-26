@@ -64,8 +64,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tubenest.core.Site
 import app.tubenest.data.AppSettings
+import app.tubenest.data.Mine
 import app.tubenest.tube.Deck
 import app.tubenest.tube.Item
+import app.tubenest.tube.Suggest
 import app.tubenest.tube.Tube
 import app.tubenest.tube.What
 import app.tubenest.ui.player.Controls
@@ -76,19 +78,20 @@ import app.tubenest.ui.player.PlayerMenu
 import app.tubenest.ui.player.Spots
 import app.tubenest.ui.tube.Actions
 import app.tubenest.ui.tube.BAR
+import app.tubenest.ui.tube.ItemMenu
 import app.tubenest.ui.tube.Marks
 import app.tubenest.ui.tube.Nav
 import app.tubenest.ui.tube.Red
+import app.tubenest.ui.tube.SaveSheet
 import app.tubenest.ui.tube.TubeShell
 import app.tubenest.ui.tube.TubeTheme
 import app.tubenest.ui.tube.VideoPage
 import app.tubenest.ui.tube.Where
-import app.tubenest.ui.tube.mixed
 import app.tubenest.watch.Watch
 
 /** The two look-alikes and their player. Stays in place, under the app's own pages, while neither is open. */
 @Composable
-fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, s: AppSettings, state: FrameState, onDownload: (String) -> Unit, onDownloads: () -> Unit, modifier: Modifier = Modifier) {
+fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Suggest, s: AppSettings, state: FrameState, onDownload: (String) -> Unit, onDownloads: () -> Unit, modifier: Modifier = Modifier) {
     val site = watch.open
     var last by remember { mutableStateOf(site) }
     if (site != null) last = site
@@ -97,6 +100,9 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, s: AppSettings, state: Fram
     val context = LocalContext.current
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     var menu by remember { mutableStateOf(false) }
+    var about by remember { mutableStateOf<Item?>(null) }
+    var saving by remember { mutableStateOf<Item?>(null) }
+    fun share(item: Item) = context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, item.link(Site.YOUTUBE)), null))
     val actions = remember {
         Actions(
             open = { item ->
@@ -107,7 +113,7 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, s: AppSettings, state: Fram
                 }
             },
             channel = { v -> v.byId?.let { state.shrink(); nav.go(Where.Channel(Item(What.CHANNEL, it, v.by, byId = it, image = v.avatar))) } },
-            menu = { v -> onDownload(if (v.what == What.PLAYLIST) "https://www.youtube.com/playlist?list=${v.id}" else "https://www.youtube.com/watch?v=${v.id}") },
+            menu = { about = it },
         )
     }
 
@@ -126,18 +132,20 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, s: AppSettings, state: Fram
             val q = deck.queue
             val large = q != null && !state.small && site != null
 
-            TubeShell(nav, tube, deck, actions, !s.hideShorts, watch::close, { mixed(tube) }, { Box(Modifier) }, { Box(Modifier) })
+            TubeShell(nav, tube, deck, mine, suggest, actions, !s.hideShorts, watch::close) { watch.close(); onDownloads() }
             BackHandler(large) { state.shrink() }
             BackHandler(state.full) { state.full = false }
 
             if (q != null) {
                 // Slides down with the picture, and is below the screen while that is small.
                 Box(Modifier.fillMaxSize().graphicsLayer { val p = state.progress; translationY = p * h; alpha = 1f - p * 0.6f }.background(if (dark) MaterialTheme.colorScheme.background else Color.Black).pointerInput(Unit) {}) {
+                    val kept by mine.everything(Site.YOUTUBE).collectAsStateWithLifecycle()
                     VideoPage(
                         deck, tube, actions,
-                        Marks(false, false, {}, {}, {}, {
-                            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "https://youtu.be/${q.item.id}"), null))
-                        }, { onDownload("https://www.youtube.com/watch?v=${q.item.id}") }),
+                        Marks(
+                            kept.orEmpty().any { it.list == Mine.LIKES && it.id == q.item.id }, kept.orEmpty().any { it.list == Mine.SUBSCRIPTIONS && it.id == (deck.about?.channel?.id ?: q.item.byId) },
+                            { mine.toggle(Mine.LIKES, Site.YOUTUBE, q.item) }, { mine.toggle(Mine.SUBSCRIPTIONS, Site.YOUTUBE, it) }, { saving = q.item }, { share(q.item) }, { onDownload(q.item.link(Site.YOUTUBE)) },
+                        ),
                         with(density) { under.toDp() } + 16.dp, !s.hideShorts, Modifier.padding(top = with(density) { if (state.full) 0.dp else spots.large.bottom.toDp() }),
                     )
                 }
@@ -151,10 +159,25 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, s: AppSettings, state: Fram
             )
             if (large) FullScreen(watch, state)
             Door(watch, onDownloads, Modifier.zIndex(2f))
+            about?.let { i ->
+                val page = (nav.now.where as? Where.Own)?.page?.takeIf { p -> state.small && mine.has(p.list, Site.YOUTUBE, i.id) }
+                ItemMenu(i, Site.YOUTUBE, mine, page, { deck.add(Site.YOUTUBE, i, true) }, { saving = i }, { onDownload(i.link(Site.YOUTUBE)) }, { share(i) }) { about = null }
+            }
+            saving?.let { SaveSheet(it, Site.YOUTUBE, mine) { saving = null } }
             if (menu) { val now by watch.playing.collectAsStateWithLifecycle(); PlayerMenu(watch, deck, now, choices) { menu = false } }
         }
     }
     LaunchedEffect(deck.queue == null) { if (deck.queue == null) { state.full = false; state.shrink() } }
+}
+
+/** Its address, for sharing and downloading. */
+fun Item.link(site: Site): String {
+    val at = if (site == Site.MUSIC) "https://music.youtube.com" else "https://www.youtube.com"
+    return when (what) {
+        What.PLAYLIST, What.ALBUM -> "$at/playlist?list=${list ?: id}"
+        What.CHANNEL, What.ARTIST -> "$at/channel/$id"
+        else -> "$at/watch?v=$id"
+    }
 }
 
 /** The floating small player: tap to enlarge, swipe it away to close. */

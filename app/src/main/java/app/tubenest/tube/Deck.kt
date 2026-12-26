@@ -35,8 +35,16 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
     /** Pauses when it's reached; [Long.MAX_VALUE] is the end of what plays. */
     var sleepAt by mutableStateOf<Long?>(null)
         private set
+    /** Seconds until [upNext] starts by itself, while somebody may be looking; null otherwise. */
+    var countdown by mutableStateOf<Int?>(null)
+        private set
+    /** Whether the large player is in sight. Otherwise the next one starts at once. */
+    var seen = false
+    private var waiting: Job? = null
     /** Told what starts to play. */
     var onPlay: (Site, Item) -> Unit = { _, _ -> }
+    /** Where something goes on that was not watched to its end. */
+    var resumeAt: (Site, Item) -> Long = { _, _ -> 0 }
 
     private var unshuffled: List<Item>? = null
     private var facts: Job? = null
@@ -104,13 +112,21 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
         when {
             repeat == Repeat.ONE -> { watch.seek(0); watch.play() }
             q.at + 1 < q.items.size || repeat == Repeat.ALL && q.items.size > 1 -> skip(1)
-            autoplay || q.site == Site.MUSIC -> follow()
+            q.site == Site.MUSIC || autoplay && !seen -> follow()
+            autoplay && upNext != null -> waiting = scope.launch {
+                for (s in 7 downTo 1) { countdown = s; delay(1_000) }
+                countdown = null
+                follow()
+            }
         }
     }
 
+    fun cancelNext() { waiting?.cancel(); countdown = null }
+
     private fun start() {
+        cancelNext()
         val q = queue ?: return
-        watch.load(q.site, q.item.id)
+        watch.load(q.site, q.item.id, resumeAt(q.site, q.item))
         onPlay(q.site, q.item)
         about = null
         song = null
@@ -177,6 +193,7 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
     /** Closes the player. */
     fun close() {
         facts?.cancel()
+        cancelNext()
         queue = null
         about = null
         song = null
