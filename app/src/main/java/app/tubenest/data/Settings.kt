@@ -1,0 +1,87 @@
+package app.tubenest.data
+
+import android.content.Context
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.store by preferencesDataStore("settings")
+
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+enum class ColorTheme(val label: String) {
+    EMBER("Ember"), OCEAN("Ocean"), FOREST("Forest"), VIOLET("Violet"), ROSE("Rose"), GOLD("Gold"), GRAPHITE("Graphite"),
+
+    /** Android 12 and newer. */
+    WALLPAPER("Wallpaper"),
+}
+
+data class AppSettings(
+    val maxParallel: Int = 3,
+    val videoQuality: Int = 1080,
+    val mp3Bitrate: Int = 192,
+    val theme: ThemeMode = ThemeMode.SYSTEM,
+    val colors: ColorTheme = ColorTheme.EMBER,
+    val largeControls: Boolean = false,
+    val glass: Boolean = false,
+    val introDone: Boolean = false,
+    val engineCheckedAt: Long = 0,
+    val warmedAt: Long = 0,
+    /** The folder chosen for downloads, as Android's folder picker returns it. Null is Download/TubeNest. */
+    val saveTo: String? = null,
+)
+
+class Settings(private val context: Context) {
+    val flow: Flow<AppSettings> = context.store.data.map { p ->
+        AppSettings(
+            maxParallel = p[MAX] ?: 3,
+            videoQuality = p[QUALITY] ?: 1080,
+            mp3Bitrate = p[BITRATE] ?: 192,
+            theme = ThemeMode.entries.firstOrNull { it.name == p[THEME] } ?: ThemeMode.SYSTEM,
+            colors = ColorTheme.entries.firstOrNull { it.name == p[COLORS] } ?: ColorTheme.EMBER,
+            largeControls = p[LARGE] ?: false,
+            glass = p[GLASS] ?: false,
+            introDone = p[INTRO] ?: false,
+            engineCheckedAt = p[ENGINE] ?: 0,
+            warmedAt = p[WARMED] ?: 0,
+            saveTo = p[SAVE_TO],
+        )
+    }
+
+    suspend fun setMaxParallel(v: Int) = set(MAX, v.coerceIn(1, 6))
+    suspend fun setVideoQuality(v: Int) = set(QUALITY, v)
+    suspend fun setMp3Bitrate(v: Int) = set(BITRATE, v)
+    suspend fun setTheme(v: ThemeMode) = set(THEME, v.name)
+    suspend fun setColors(v: ColorTheme) = set(COLORS, v.name)
+    suspend fun setLargeControls(v: Boolean) = set(LARGE, v)
+    suspend fun setGlass(v: Boolean) = set(GLASS, v)
+    suspend fun setIntroDone(v: Boolean) = set(INTRO, v)
+    suspend fun setEngineCheckedAt(v: Long) = set(ENGINE, v)
+    suspend fun setWarmedAt(v: Long) = set(WARMED, v)
+
+    suspend fun setSaveTo(v: String?) { context.store.edit { if (v == null) it.remove(SAVE_TO) else it[SAVE_TO] = v } }
+
+    private suspend fun <T> set(key: Preferences.Key<T>, value: T) {
+        context.store.edit { it[key] = value }
+    }
+
+    private companion object {
+        val MAX = intPreferencesKey("maxParallel")
+        val QUALITY = intPreferencesKey("videoQuality")
+        val BITRATE = intPreferencesKey("mp3Bitrate")
+        val THEME = stringPreferencesKey("theme")
+        val COLORS = stringPreferencesKey("colors")
+        val LARGE = booleanPreferencesKey("largeControls")
+        val GLASS = booleanPreferencesKey("glass")
+        val INTRO = booleanPreferencesKey("introDone")
+        val ENGINE = longPreferencesKey("engineCheckedAt")
+        val WARMED = longPreferencesKey("warmedAt")
+        val SAVE_TO = stringPreferencesKey("saveTo")
+    }
+}

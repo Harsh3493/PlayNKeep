@@ -1,0 +1,42 @@
+# TubeNest design
+
+Personal-use Android app (sideloaded, not for Play). Share a YouTube video to it, pick a quality, get a file.
+
+## Decisions
+- **Engine**: yt-dlp through `youtubedl-android` (bundled Python, ffmpeg, QuickJS). Rejected: NewPipeExtractor (no merging/MP3), own extractor (breaks constantly). yt-dlp self-updates every 3 days because YouTube changes often.
+- **Speed**: solving YouTube's player script takes a phone 15-20 s. A small yt-dlp plugin turns on its built-in (disabled) cache of the solved script, the engine runs unpacked so Python keeps compiled code, and `WarmUpJob` prepares both twice a day. Measured on the iQOO: about 25-31 s before, about 6 s after.
+- **Instant sheet** (1.2): the share sheet opens with the common qualities and a working button; the title comes from YouTube's public oEmbed address and the real list replaces it when yt-dlp answers. A download started before that has an empty `format` and `DownloadQueue.resolve` settles it, sharing the sheet's lookup.
+- **Playlists** (1.2): read with `--flat-playlist`; every entry becomes a normal queue item with `folder` and `track`. Personal lists and mixes are refused. One notification per playlist, because Android allows 50 per app.
+- **Colour themes** (1.2): `ui/Palettes.kt`; `PaletteTest` checks the contrast of each one in light and dark.
+- **Back** (1.4): `ui/Place.kt` decides where back goes. Every tab is a first page, so back there leaves the app; only a page opened from another page returns to it. `ui/Back.kt` slides pages under the finger at full size, like Android's Settings, and covers dialogs and the share sheet. Android animates leaving the app and the player. Covered by `PlaceTest` and `BackTest`.
+- **Download location** (1.4): a folder from Android's folder picker (`AppSettings.saveTo`), with the same Video and Audio folders inside. If it can't be written, `Publisher` saves to Download/TubeNest. Access to earlier folders is kept so old files still play.
+- **Smoothness** (1.3): each download card listens to its own progress, so the rest of the screen stays still; `baseline-prof.txt` lists the app's own code for ahead-of-time compiling.
+- **Files**: work happens in app-private storage, then the finished file is published through MediaStore to `Download/TubeNest/Video` or `Download/TubeNest/Audio`. No storage permission on Android 10+.
+- **Names**: `Title [1080p].mp4`, `Title [1080p, no sound].mp4`, `Title [320kbps].mp3`; illegal characters removed, length capped by UTF-8 bytes, duplicates get ` (1)`.
+- **Video**: H.264 preferred, then VP9, then AV1; always MP4 with AAC so ordinary players and head units open it.
+- **Queue**: Room is the source of truth, live progress stays in memory. Max parallel 1-6, default 3. Pause keeps partial data.
+- **Notifications** (reworked in 1.5): `DownloadService` only shows progress and ends itself when nothing is running or waiting. `Notices` reports how a download ended (complete, failed, paused, cancelled, interrupted) from the app's process, so it arrives even when the service is gone. Leftover progress from a killed process is removed at the next start. Covered by `NotificationTest`.
+- **Liquid Glass** (1.8, off by default): `ui/Glass.kt`. Like Apple's, only the floating layer is glass (tab bar, mini player, sheet, dialogs); content sits on clear panels over a soft wash of the theme's colours. The page is recorded in a `GlassSource`, and `Modifier.glass` draws it again blurred, bent at the rim, tinted and lit by an AGSL shader (Android 13+; 12 only blurs, older gets a solid panel). Sheets and dialogs are their own windows, so they use Android's window blur. `GlassTest` keeps text readable over any picture, `GlassLookTest` checks the effect and the bar.
+- **Glass controls** (1.9): the switch knob, the chip in `Segmented` and the drop in the tab bar share `Drop` and `slides`: resting a finger for 90 ms or moving sideways lifts them into a clear lens that can be slid; taps and vertical scrolling are left alone. Covered by `GlassControlsTest`.
+- **Sheet height** (1.12): at most 80% of the screen, with the button always in sight and the rest scrolling. A screen under 480 dp high gets the full height. Covered by `SheetHeightTest`.
+- **Sheet and status bar** (1.11): the download sheet always stays below the status bar. When it could reach under it, dragging it changed the room kept free there and the contents shook.
+- **5.1 sound** (1.17): `VideoDetails.surround` is set only when YouTube lists a track with 6 channels, and only then does the sheet show the switch, off by default. Dolby Digital is preferred over Plus because more TVs know it. The track is copied, not converted, and has no stereo fallback, so a file marked 5.1 always is. Stored in the `surround` column (database version 5). Covered by `SurroundTest` and `SurroundSwitchTest`.
+- **Locked videos** (1.16): private, members-only and paid ones are recognised from YouTube's ordinary watch page in about half a second (`Engine.lock`, `Lock`), and the sheet says so instead of offering qualities. A sign-in check isn't treated as a lock, because the engine often gets past it. Covered by `LockTest` and `LockedVideoTest`.
+- **Release key** (1.16): `keystore/`, never to be shared. `tools/signing-lineage` lets it take over from the debug key.
+- **App size** (1.15): ffmpeg and Python come from `app/engine/<abi>`, made by `tools/pack-engine.py` from the youtubedl-android library: libraries ffmpeg only insists on having are replaced by empty stand-ins, developer files are left out, and it is packed with xz. `BundledEngine` unpacks it once. After changing the library's version, run the script again; `--trace` shows which stand-ins get called. Covered by `BundledEngineTest`.
+- **Builds** (1.15): `assembleRelease` makes the phone APK; add `-Pabi=armeabi-v7a` or `-Pabi=any` for the others.
+- **App guide** (1.14): opens at the top on every visit, unlike the tabs, which keep their place. Covered by `GuideTest`.
+- **Closing the sheet** (1.13): no handle and no swipe; it closes with its button, Back or a tap above it. What is being downloaded stays pinned at the top (`SheetTop`), and the rest fades out under it (`fadeTop`). Covered by `SheetDragTest`.
+- **Already downloaded** (1.11): `existing()` in `data/Db.kt` finds the same video in the same form; the sheet says so and asks before a second copy, playlists offer to skip those. Covered by `CopiesTest` and `DownloadsListTest`.
+- **Downloads lists** (1.11): All, In progress or Completed. All shows four of a long queue and a button to the rest.
+- **Glass menus** (1.10): `ui/Menu.kt`. With Liquid Glass on, a menu opens in `MenuHost` inside the app's own window (a popup window couldn't look through to the page) and grows out of its button. Press, slide and release chooses. With it off, `PlainMenu` is Android's own menu. Covered by `GlassMenuTest`.
+- **Trim handles** (1.7): `ui/TrimBar.kt` replaces `RangeSlider`. A touch within 36 dp of a handle holds it at once, before the sheet, the scrolling page or the back gesture can take the finger. When the handles overlap, the first move decides which one is meant. Covered by `TrimBarTest`.
+- **Removed files** (1.6): `DownloadQueue.refresh` compares the list with the files when the app opens, when media on the phone changes while it is open, and when the car asks for songs. Missing or trashed ones get `missing = 1`, which hides them everywhere and drops them from the player; they return if the file does. Covered by `RemovedFilesTest`.
+- **Parts** (1.5): `core/Clip.kt`; yt-dlp's `--download-sections`, which runs ffmpeg. ffmpeg can't continue a part and reports success when the internet drops, so a paused part starts over and `Engine` checks the length of the result. MP3 parts use the AAC source, because Opus can only be cut to within several seconds.
+- **Share**: translucent activity with a bottom sheet, so the user stays in YouTube.
+- **Car**: Media3 `MediaLibraryService` exposes the downloaded music to Android Auto. Android head units run the normal app: rail navigation, two panes, optional larger controls.
+- **Adaptive**: rail at >=600dp wide or short landscape; two panes at >=720dp or across a hinge.
+- **Look**: ink background, ember (orange to coral) accent, mint for done, Manrope. The mark is a play triangle turned down, landing in a nest.
+
+## Not included
+Personal playlists and mixes, sign-in / private videos, live streams while live, sites other than YouTube.
