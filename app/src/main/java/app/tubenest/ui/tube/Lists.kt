@@ -63,6 +63,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.io.IOException
+import kotlin.coroutines.EmptyCoroutineContext
+import app.tubenest.tube.Fresh
 
 /** A list that grows while it is scrolled. */
 @Stable
@@ -75,10 +77,11 @@ class FeedState(private val scope: CoroutineScope, private val first: suspend ()
 
     init { load() }
 
-    fun load() {
+    /** [fresh] doesn't take what was kept from a moment ago. */
+    fun load(fresh: Boolean = false) {
         job?.cancel()
         failed = false
-        job = scope.launch { try { feed = first() } catch (e: IOException) { failed = feed == null } }
+        job = scope.launch(if (fresh) Fresh else EmptyCoroutineContext) { try { feed = first() } catch (e: IOException) { failed = feed == null } }
     }
 
     fun more() {
@@ -107,11 +110,11 @@ fun LoadMore(list: LazyListState, feed: FeedState) = LaunchedEffect(list, feed) 
 /** All shelves of a feed. [wide] shows videos in large, otherwise in rows. */
 fun LazyListScope.shelves(feed: Feed, actions: Actions, wide: Boolean, shorts: Boolean) {
     feed.shelves.forEachIndexed { n, shelf ->
-        val items = if (shorts) shelf.items else shelf.items.filter { it.what != What.SHORT }
+        val items = shelf.items.filter { shorts || it.what != What.SHORT }.distinctBy { it.what to it.id }
         if (items.isEmpty()) return@forEachIndexed
         if (shelf.title.isNotEmpty()) item("t$n", "title") { Text(shelf.title, Modifier.padding(12.dp, 18.dp, 12.dp, 8.dp), style = MaterialTheme.typography.titleLarge) }
         if (shelf.layout == Layout.ROW) item("r$n", "row") {
-            LazyRow(Modifier.padding(bottom = 16.dp), contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(items, { it.id }) { ShortCard(it, actions) } }
+            LazyRow(Modifier.padding(bottom = 16.dp), contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(items, { "${it.what} ${it.id}" }) { ShortCard(it, actions) } }
         } else items(items, { "$n ${it.what} ${it.id}" }, { if (it.what == What.VIDEO && wide) "large" else it.what }) { Entry(it, actions, wide) }
     }
     if (feed.next != null) item("more", "more") { Box(Modifier.fillMaxWidth().padding(20.dp), Alignment.Center) { CircularProgressIndicator(Modifier.size(28.dp), MaterialTheme.colorScheme.onSurfaceVariant, strokeWidth = 3.dp) } }

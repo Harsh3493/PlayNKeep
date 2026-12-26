@@ -97,6 +97,7 @@ fun Controls(watch: Watch, deck: Deck, state: FrameState, now: Playing?, onMenu:
     var touched by remember { mutableIntStateOf(0) }
     var seeking by remember { mutableStateOf<Float?>(null) }
     var fast by remember { mutableStateOf(false) }
+    var before by remember { mutableStateOf(1f) }
     var skipped by remember { mutableIntStateOf(0) }
     var skippedAt by remember { mutableLongStateOf(0L) }
     val haptics = LocalHapticFeedback.current
@@ -135,8 +136,8 @@ fun Controls(watch: Watch, deck: Deck, state: FrameState, now: Playing?, onMenu:
         }.pointerInput(Unit) {
             fun side(x: Float) = if (x < size.width / 3f) -10 else if (x > size.width * 2 / 3f) 10 else 0
             detectTapGestures(
-                onPress = { tryAwaitRelease(); if (fast) { fast = false; watch.rate(1f) } },
-                onLongPress = { if (current?.playing == true) { fast = true; shown = false; haptics.performHapticFeedback(HapticFeedbackType.LongPress); watch.rate(2f) } },
+                onPress = { tryAwaitRelease(); if (fast) { fast = false; watch.rate(before) } },
+                onLongPress = { if (current?.playing == true) { before = current?.rate ?: 1f; fast = true; shown = false; haptics.performHapticFeedback(HapticFeedbackType.LongPress); watch.rate(2f) } },
                 onDoubleTap = { val s = side(it.x); if (s == 0) shown = !shown else skipBy(if (skipped != 0) 2 * s else s) },
                 onTap = { val s = side(it.x); if (skipped != 0 && s != 0) skipBy(s) else { shown = !shown; touched++ } },
             )

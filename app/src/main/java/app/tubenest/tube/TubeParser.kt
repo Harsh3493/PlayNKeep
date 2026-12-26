@@ -151,6 +151,9 @@ object TubeParser {
         )
     }
 
+    /** The list beside a video that is played from one. */
+    fun mix(answer: JSONObject): List<Item> = answer.list("contents", "singleColumnWatchNextResults", "playlist", "playlist", "contents").mapNotNull { v -> v.obj("playlistPanelVideoRenderer")?.let(::video) }
+
     fun comments(answer: JSONObject): Comments {
         val out = ArrayList<Comment>()
         var next: String? = null

@@ -4,12 +4,19 @@ import android.os.SystemClock
 import app.tubenest.core.Site
 import app.tubenest.watch.Watch
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+
+/** With this in the coroutine's context, [Tube] asks again instead of giving what it kept. For pulling down to refresh. */
+object Fresh : AbstractCoroutineContextElement(FreshKey)
+private object FreshKey : CoroutineContext.Key<Fresh>
 
 /** YouTube's and YouTube Music's lists. Everything here may throw an IOException. */
 class Tube(private val watch: Watch) {
@@ -21,27 +28,30 @@ class Tube(private val watch: Watch) {
     }
 
     @Suppress("UNCHECKED_CAST")
-    private suspend fun <T : Any> get(site: Site, endpoint: String, body: JSONObject, fresh: Boolean = false, read: (JSONObject) -> T): T {
+    private suspend fun <T : Any> get(site: Site, endpoint: String, body: JSONObject, read: (JSONObject) -> T): T {
         val key = "$site $endpoint $body"
-        if (!fresh) kept[key]?.let { if (SystemClock.elapsedRealtime() - it.at < KEEP_MS) return it.what as T }
+        if (currentCoroutineContext()[FreshKey] == null) kept[key]?.let { if (SystemClock.elapsedRealtime() - it.at < KEEP_MS) return it.what as T }
         val answer = watch.ask(site, endpoint, body)
         return withContext(Dispatchers.Default) { read(answer) }.also { kept[key] = Kept(SystemClock.elapsedRealtime(), it) }
     }
 
     fun forget() = kept.clear()
+    @get:androidx.annotation.VisibleForTesting val size get() = kept.size
 
     private fun body(vararg of: Pair<String, String?>) = JSONObject().apply { of.forEach { (k, v) -> if (v != null) put(k, v) } }
     private fun read(site: Site): (JSONObject) -> Feed = if (site == Site.MUSIC) MusicParser::feed else TubeParser::feed
 
     suspend fun search(site: Site, query: String, params: String? = null) = get(site, "search", body("query" to query, "params" to params), read = read(site))
     /** A channel, an artist, an album or one of the site's own pages. */
-    suspend fun page(site: Site, page: String, params: String? = null, fresh: Boolean = false) = get(site, "browse", body("browseId" to page, "params" to params), fresh, read(site))
+    suspend fun page(site: Site, page: String, params: String? = null) = get(site, "browse", body("browseId" to page, "params" to params), read = read(site))
     suspend fun playlist(site: Site, id: String) = page(site, if (id.startsWith("VL")) id else "VL$id")
 
     /** What comes after a [Feed.next]. [from] is what the first part came from: search, browse or next. */
     suspend fun more(site: Site, from: String, next: String) = get(site, from, body("continuation" to next), read = read(site))
 
-    suspend fun about(id: String, list: String? = null) = get(Site.YOUTUBE, "next", body("videoId" to id, "playlistId" to list), read = TubeParser::about)
+    suspend fun about(id: String) = get(Site.YOUTUBE, "next", body("videoId" to id), read = TubeParser::about)
+    /** The videos of a mix, which has no page of its own. */
+    suspend fun mix(list: String, first: String?) = get(Site.YOUTUBE, "next", body("videoId" to first, "playlistId" to list), read = TubeParser::mix)
     suspend fun comments(next: String) = get(Site.YOUTUBE, "next", body("continuation" to next), read = TubeParser::comments)
 
     /** A song, and a list that goes on from it: [list], or songs like it. */

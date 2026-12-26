@@ -16,7 +16,7 @@ enum class Repeat { OFF, ALL, ONE }
 /** What plays, and what comes before and after it. YouTube's page only ever knows the one video it plays. Main thread only. */
 class Deck(private val watch: Watch, private val tube: Tube, private val scope: CoroutineScope) {
     /** [name] is the playlist's. */
-    data class Queue(val site: Site, val items: List<Item>, val at: Int, val list: String? = null, val name: String = "", val next: String? = null) {
+    data class Queue(val site: Site, val items: List<Item>, val at: Int, val list: String? = null, val name: String = "") {
         val item get() = items[at]
     }
 
@@ -42,6 +42,10 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
     var seen = false
     private var waiting: Job? = null
     private var lost = 0L
+    /** Gets the rest of a long list. */
+    private var growing: Job? = null
+    /** How many in a row couldn't be played. */
+    private var misses = 0
     /** Told what starts to play. */
     var onPlay: (Site, Item) -> Unit = { _, _ -> }
     /** Where something goes on that was not watched to its end. */
@@ -53,30 +57,50 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
 
     init {
         watch.skip = ::skip
-        watch.onEnded = { ended() }
+        watch.onEnded = { misses = 0; ended() }
+        watch.onError = { failed() }
+        watch.onStop = ::drop
         // Goes on where it was, but not again and again.
-        watch.onGone = { site -> if (queue?.site == site && System.currentTimeMillis() - lost > 30_000) { lost = System.currentTimeMillis(); start() } }
+        watch.onGone = { site -> if (queue?.site == site && System.currentTimeMillis() - lost > 30_000) { lost = System.currentTimeMillis(); if (!watch.revive()) start() } }
     }
 
-    /** Plays one of [items], and the others after it. A single one is followed by what YouTube suggests. */
-    fun play(site: Site, items: List<Item>, at: Int = 0, list: String? = null, name: String = "") {
+    /**
+     * Plays one of [items], and the others after it. A single one is followed by what YouTube suggests. [next] gets the rest of a list
+     * that is only partly known; [mixed] puts them between the others.
+     */
+    fun play(site: Site, items: List<Item>, at: Int = 0, list: String? = null, name: String = "", next: String? = null, mixed: Boolean = false) {
         val playable = items.filter { it.playable }.distinctBy { it.id }
         val first = items.getOrNull(at)?.takeIf { it.playable } ?: playable.firstOrNull() ?: return
+        growing?.cancel()
+        misses = 0
         unshuffled = null
         shuffled = false
         queue = Queue(site, playable, playable.indexOfFirst { it.id == first.id }.coerceAtLeast(0), list, name)
+        if (next != null) growing = scope.launch { grow(site, next, mixed) }
         start()
+    }
+
+    private suspend fun grow(site: Site, from: String, mixed: Boolean) {
+        var next = from
+        repeat(30) {
+            val more = try { tube.more(site, "browse", next) } catch (e: IOException) { return }
+            val q = queue ?: return
+            val had = q.items.mapTo(HashSet()) { it.id }
+            val new = more.items.filter { it.playable && had.add(it.id) }
+            queue = q.copy(items = if (mixed || shuffled) q.items.take(q.at + 1) + (q.items.drop(q.at + 1) + new).shuffled() else q.items + new)
+            next = more.next ?: return
+        }
     }
 
     fun play(site: Site, item: Item) = play(site, listOf(item))
 
-    /** A mix or a playlist that is only known by its address. */
-    fun playList(site: Site, list: String, first: String? = null, name: String = "", shuffle: Boolean = false) {
+    /** A mix, which is only known by its address. [then] is told whether it plays. */
+    fun playList(site: Site, list: String, first: String? = null, name: String = "", then: (Boolean) -> Unit) {
         scope.launch {
-            val items = try { if (site == Site.MUSIC) tube.song(first, list).queue else tube.playlist(site, list).items } catch (e: IOException) { emptyList() }
-            if (items.isEmpty()) return@launch
+            val items = try { if (site == Site.MUSIC) tube.song(first, list).queue else tube.mix(list, first) } catch (e: IOException) { emptyList() }
+            if (items.isEmpty()) return@launch then(false)
             play(site, items, items.indexOfFirst { it.id == first }.coerceAtLeast(0), list, name)
-            if (shuffle) { shuffle(true); jump(0) }
+            then(true)
         }
     }
 
@@ -113,7 +137,7 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
         if (sleepAt == Long.MAX_VALUE) { sleepAt = null; return }
         val q = queue ?: return
         when {
-            repeat == Repeat.ONE || q.item.what == What.SHORT -> { watch.seek(0); watch.play() }
+            repeat == Repeat.ONE || repeat == Repeat.ALL && q.items.size == 1 || q.item.what == What.SHORT -> { watch.seek(0); watch.play() }
             q.at + 1 < q.items.size || repeat == Repeat.ALL && q.items.size > 1 -> skip(1)
             q.site == Site.MUSIC || autoplay && !seen -> follow()
             autoplay && upNext != null -> waiting = scope.launch {
@@ -122,6 +146,13 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
                 follow()
             }
         }
+    }
+
+    /** Goes past what can't be played, but not through a whole list when nothing can. */
+    private fun failed() {
+        val q = queue ?: return
+        if (++misses > 3 || q.at + 1 >= q.items.size && q.site != Site.MUSIC) return
+        waiting = scope.launch { delay(if (seen) 4_000 else 1_000); skip(1) }
     }
 
     fun cancelNext() { waiting?.cancel(); countdown = null }
@@ -151,7 +182,7 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
             onPlay(now.site, now.item)
         }
         // Near the end of the list, more songs like this one.
-        if (now.item.id == q.item.id && now.at >= now.items.size - 2) {
+        if (now.item.id == q.item.id && now.at >= now.items.size - 2 && repeat != Repeat.ALL && growing?.isActive != true) {
             val had = now.items.mapTo(HashSet()) { it.id }
             queue = now.copy(items = now.items + s.queue.filter { had.add(it.id) })
         }
@@ -166,7 +197,11 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
             queue = q.copy(items = listOf(q.item) + (q.items - q.item).shuffled(), at = 0)
         } else {
             val before = unshuffled ?: return
-            queue = q.copy(items = before, at = before.indexOfFirst { it.id == q.item.id }.coerceAtLeast(0))
+            // Songs that came or went meanwhile stay so.
+            val now = q.items.associateBy { it.id }
+            val known = before.mapTo(HashSet()) { it.id }
+            val items = before.mapNotNull { now[it.id] } + q.items.filter { it.id !in known }
+            queue = q.copy(items = items, at = items.indexOfFirst { it.id == q.item.id })
             unshuffled = null
         }
     }
@@ -211,13 +246,15 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
     }
 
     /** Closes the player. */
-    fun close() {
+    fun close() = watch.stop()
+
+    private fun drop() {
         facts?.cancel()
+        growing?.cancel()
         cancelNext()
         queue = null
         about = null
         song = null
         sleepIn(null)
-        watch.stop()
     }
 }

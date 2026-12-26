@@ -94,6 +94,10 @@ import app.tubenest.ui.tube.Where
 import app.tubenest.watch.Watch
 import java.io.IOException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import android.widget.Toast
+import androidx.compose.runtime.key
 import app.tubenest.ui.music.SongPage
 import app.tubenest.ui.music.SongMini
 import app.tubenest.ui.music.SongMarks
@@ -148,6 +152,7 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
         // An album's page knows the list that can be downloaded.
         scope.launch { try { tube.page(site, item.id).header?.list?.let { onDownload(item.copy(list = it).link(site)) } } catch (e: IOException) { /* no connection: the list shows it */ } }
     }
+    fun mixed(plays: Boolean) { if (plays) state.open() else Toast.makeText(context, "This mix can't be opened now.", Toast.LENGTH_SHORT).show() }
     /** A page of one site may be asked for from the player over the other. */
     fun go(site: Site, to: Where) { state.shrink(); if (watch.open != site) watch.show(site); (if (site == Site.MUSIC) musicNav else tubeNav).go(to) }
 
@@ -156,7 +161,7 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
             open = { item ->
                 when (item.what) {
                     What.CHANNEL, What.ARTIST -> go(Site.YOUTUBE, Where.Channel(item))
-                    What.PLAYLIST -> if (item.list != null) { deck.playList(Site.YOUTUBE, item.list, item.params, item.title); state.open() } else go(Site.YOUTUBE, Where.Playlist(item))
+                    What.PLAYLIST -> if (item.list != null) { deck.playList(Site.YOUTUBE, item.list, item.params, item.title, ::mixed) } else go(Site.YOUTUBE, Where.Playlist(item))
                     else -> { if (deck.queue?.item?.id != item.id) deck.play(Site.YOUTUBE, item); state.open() }
                 }
             },
@@ -170,7 +175,7 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
                 when (item.what) {
                     What.GENRE -> go(Site.MUSIC, Where.Page(Target(item.id, item.params), item.title))
                     // An endless mix has no page of its own.
-                    What.PLAYLIST -> if (item.id.startsWith("RD") && !item.id.startsWith("RDCLAK")) { deck.playList(Site.MUSIC, item.id, name = item.title); state.open() } else go(Site.MUSIC, Where.Page(Target(item.id, item.params), item.title, item))
+                    What.PLAYLIST -> if (item.id.startsWith("RD") && !item.id.startsWith("RDCLAK")) { deck.playList(Site.MUSIC, item.id, name = item.title, then = ::mixed) } else go(Site.MUSIC, Where.Page(Target(item.id, item.params), item.title, item))
                     What.ALBUM, What.ARTIST, What.CHANNEL -> go(Site.MUSIC, Where.Page(Target(item.id, item.params), item.title, item))
                     else -> {
                         if (deck.queue?.item?.id != item.id) { if (list != null) deck.play(Site.MUSIC, list, list.indexOf(item).coerceAtLeast(0)) else deck.play(Site.MUSIC, item) }
@@ -210,10 +215,13 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
                 }
             }
 
-            if (last == Site.MUSIC) MusicTheme { MusicShell(musicNav, tube, deck, mine, music, if (q == null) 0.dp else if (song) MUSIC_MINI else 124.dp, { share(Site.MUSIC, it) }, { download(Site.MUSIC, it) }, watch::close) { watch.close(); onDownloads() } }
-            else TubeShell(tubeNav, tube, deck, mine, suggest, actions, !s.hideShorts, { scope.launch { suggest.shorts().let { if (it.isNotEmpty()) { deck.play(Site.YOUTUBE, it); state.open() } } } }, watch::close) { watch.close(); onDownloads() }
-            BackHandler(large) { if (short) deck.close() else state.shrink() }
-            BackHandler(state.full) { state.full = false }
+            if (last == Site.MUSIC) MusicTheme { MusicShell(musicNav, scope, tube, deck, mine, music, if (q == null) 0.dp else if (song) MUSIC_MINI else 124.dp, { share(Site.MUSIC, it) }, { download(Site.MUSIC, it) }, watch::close) { watch.close(); onDownloads() } }
+            else TubeShell(tubeNav, scope, tube, deck, mine, suggest, actions, !s.hideShorts, { scope.launch { suggest.shorts().let { if (it.isNotEmpty()) { deck.play(Site.YOUTUBE, it); state.open() } } } }, watch::close) { watch.close(); onDownloads() }
+            // The one that came last goes first, so these come anew with every new shell.
+            key(last) {
+                BackHandler(large) { if (short) deck.close() else state.shrink() }
+                BackHandler(state.full) { state.full = false }
+            }
 
             if (short) {
                 if (large) Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {})
@@ -376,9 +384,12 @@ private fun FullScreen(watch: Watch, state: FrameState) {
         val turned = turned(activity, state)
         onDispose { bars.show(WindowInsetsCompat.Type.systemBars()); turned.disable(); if (!state.full) watch.fill(false) }
     }
-    DisposableEffect(Unit) {
+    DisposableEffect(Unit) { onDispose { activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED } }
+    // A paused video lets the screen go dark.
+    val plays by remember { watch.playing.map { it?.playing == true }.distinctUntilChanged() }.collectAsStateWithLifecycle(false)
+    if (plays) DisposableEffect(Unit) {
         activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        onDispose { activity.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+        onDispose { activity.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
 }
 

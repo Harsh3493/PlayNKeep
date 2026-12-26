@@ -59,7 +59,12 @@ class Watch(private val app: Context, private val rules: RuleStore) {
         /** What plays, as asked for by [load]. */
         internal var loaded: String? = null
         internal var loadedAt = 0L
+        /** Stopped halfway, by the person or by another app's sound. */
+        internal var paused = false
         internal val scripts = ArrayList<ScriptHandler>()
+        /** The ad rules it was given, and whether there are newer ones by now. */
+        internal var rules = ""
+        internal var stale = false
         internal var playing: Playing? = null
         /** Kept going until then. Between two videos nothing plays for a moment, and a page that is put to sleep never starts the next. */
         internal var awakeUntil = 0L
@@ -84,8 +89,15 @@ class Watch(private val app: Context, private val rules: RuleStore) {
     var onEnded: (Playing) -> Unit = {}
     /** A page ended because the phone ran out of memory. */
     var onGone: (Site) -> Unit = {}
+    /** Something can't be played. */
+    var onError: (Playing) -> Unit = {}
+    /** Everything was stopped, from wherever. */
+    var onStop: () -> Unit = {}
+    /** What was paused in a page that has ended since. */
+    private var parked: Playing? = null
 
-    private val asked = HashMap<Int, CompletableDeferred<JSONObject>>()
+    private class Question(val page: Page, val call: String, val answer: CompletableDeferred<JSONObject>)
+    private val asked = HashMap<Int, Question>()
     private var questions = 0
 
     private val now = MutableStateFlow<Playing?>(null)
@@ -121,17 +133,19 @@ class Watch(private val app: Context, private val rules: RuleStore) {
         if (page.failed) retry(page)
         val id = ++questions
         val answer = CompletableDeferred<JSONObject>()
-        asked[id] = answer
+        val call = "ask($id, ${JSONObject.quote(endpoint)}, $body)"
+        asked[id] = Question(page, call, answer)
         try {
-            page.run("ask($id, ${JSONObject.quote(endpoint)}, $body)")
+            page.run(call)
             withTimeoutOrNull(ANSWER_MS) { answer.await() } ?: throw IOException("no answer to $endpoint")
-        } finally { asked.remove(id) }
+        } finally { asked.remove(id); page.waiting.remove(call) }
     }
 
     /** Plays a video or song, in place of what the page played before. */
     fun load(site: Site, id: String, atMs: Long = 0) {
         val page = pages[site] ?: create(site) ?: return
-        if (page.failed) retry(page)
+        if (page.failed) retry(page) else if (page.stale) renew(page)
+        parked = null
         pages.values.forEach { if (it !== page && it.loaded != null) { it.run("pause()") } }
         page.loaded = id
         page.loadedAt = SystemClock.elapsedRealtime()
@@ -151,25 +165,40 @@ class Watch(private val app: Context, private val rules: RuleStore) {
     /** Whose picture is on top. */
     private var front: Site? = null
 
-    fun play() = now.value?.page.wakeAnd("play()")
+    fun play() { if (!revive()) now.value?.page.wakeAnd("play()") }
+    /** Goes on with what was lost with its page, if anything was. */
+    fun revive(): Boolean { val p = parked ?: return false; load(p.site, p.id, p.positionMs); return true }
     fun pause() { now.value?.page?.run("pause()") }
     fun toggle() { if (now.value?.playing == true) pause() else play() }
     fun next() = skip(1)
     fun previous() = skip(-1)
-    fun seek(ms: Long) { now.value?.page?.run("seek(${ms / 1000.0})") }
+    fun seek(ms: Long) { parked?.let { parked = it.copy(positionMs = ms); settle() }; now.value?.page?.run("seek(${ms / 1000.0})") }
     fun stop() {
         pages.values.forEach { it.run("stop()"); it.playing = null; it.awakeUntil = 0; it.loaded = null }
+        parked = null
         settle()
         arrange()
+        onStop()
     }
 
-    /** New ad rules count from the next page that loads. */
-    fun rulesChanged() = pages.values.forEach(::script)
+    /** New ad rules only count for a page that loads anew: now, or before the next video when something plays. */
+    fun rulesChanged() {
+        val new = rules.json()
+        pages.values.filter { it.rules != new }.forEach { script(it); if (it.loaded == null && !it.atDoor) renew(it) else it.stale = true }
+    }
+
+    private fun renew(page: Page) {
+        page.stale = false
+        page.ready = false
+        page.waiting += asked.values.filter { it.page === page && it.call !in page.waiting }.map { it.call }
+        page.web.loadUrl(page.site.engine)
+    }
 
     /** Forgets the account and everything else YouTube has stored here. */
     fun clear() {
         open = null
         front = null
+        parked = null
         pages.values.forEach(::destroy)
         pages = emptyMap()
         settle()
@@ -179,6 +208,7 @@ class Watch(private val app: Context, private val rules: RuleStore) {
 
     private fun Page?.wakeAnd(call: String) {
         if (this == null) return
+        paused = false
         awakeUntil = SystemClock.elapsedRealtime() + BETWEEN_MS
         arrange()
         later.postDelayed(::arrange, BETWEEN_MS + 100)
@@ -225,9 +255,10 @@ class Watch(private val app: Context, private val rules: RuleStore) {
     private fun script(page: Page) {
         page.scripts.forEach { it.remove() }
         page.scripts.clear()
+        page.rules = rules.json()
         fun asset(name: String) = app.assets.open("watch/$name").bufferedReader().readText()
         // Each part in a function of its own, so that they can't disturb the page or each other.
-        val clean = "(() => { const RULES = ${rules.json()};\n${asset("clean.js")}\n})();"
+        val clean = "(() => { const RULES = ${page.rules};\n${asset("clean.js")}\n})();"
         val bridge = "if (window === top) (() => {\n${asset("bridge.js")}\n})();"
         listOf(clean, bridge).forEach { page.scripts += WebViewCompat.addDocumentStartJavaScript(page.web, it, WatchLinks.ORIGINS) }
     }
@@ -244,7 +275,7 @@ class Watch(private val app: Context, private val rules: RuleStore) {
                 return
             }
             o.has("ask") -> {
-                val to = asked[o.optInt("ask")] ?: return
+                val to = asked[o.optInt("ask")]?.answer ?: return
                 o.optJSONObject("answer")?.let(to::complete) ?: to.completeExceptionally(IOException(o.optString("error")))
                 return
             }
@@ -258,8 +289,10 @@ class Watch(private val app: Context, private val rules: RuleStore) {
             later.postDelayed(::arrange, BETWEEN_MS + 100)
         }
         page.playing = p
+        if (p != null) page.paused = !p.playing && !p.ended && !p.waiting
         if (page.loadedAt > 0 && p?.playing == true && !p.waiting) { Log.i(TAG, "${page.site} plays after ${SystemClock.elapsedRealtime() - page.loadedAt} ms"); page.loadedAt = 0 }
         if (p != null && p.ended && before?.ended != true && p.id == page.loaded) onEnded(p)
+        if (p != null && p.error.isNotEmpty() && p.id == page.loaded && (before?.id != p.id || before.error.isEmpty())) onError(p)
         if (p == null && before != null && page.awake) {
             // Most likely the next video is loading. The controls stay meanwhile, and with them Android's permission to go on in the background.
             page.playing = before.copy(playing = false)
@@ -273,7 +306,7 @@ class Watch(private val app: Context, private val rules: RuleStore) {
     /** What plays comes first, then what was playing last. */
     private fun settle() {
         val all = pages.values.mapNotNull { it.playing }
-        val p = all.firstOrNull { it.playing } ?: all.firstOrNull { it.site == now.value?.site } ?: all.firstOrNull()
+        val p = all.firstOrNull { it.playing } ?: parked ?: all.firstOrNull { it.site == now.value?.site } ?: all.firstOrNull()
         val changed = p?.site != now.value?.site || p?.playing != now.value?.playing
         now.value = p
         if (changed) {
@@ -361,9 +394,12 @@ class Watch(private val app: Context, private val rules: RuleStore) {
             if (pages[page.site] !== page) return true
             pages = pages - page.site
             destroy(page)
+            val played = page.loaded != null && !page.paused
+            if (page.loaded != null && front == page.site) parked = page.playing?.copy(playing = false, waiting = false)
             settle()
             if (open == page.site) show(page.site)
-            onGone(page.site)
+            // What was paused waits for the person.
+            if (played) onGone(page.site)
             return true
         }
     }

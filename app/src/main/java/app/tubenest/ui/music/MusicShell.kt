@@ -110,8 +110,7 @@ val MUSIC_MINI = 68.dp
 
 /** YouTube Music's Home, Search and Library, and the pages that open from them. [room] is what the small player covers. */
 @Composable
-fun MusicShell(nav: Nav, tube: Tube, deck: Deck, mine: Mine, actions: MusicActions, room: Dp, onShare: (Item) -> Unit, onDownload: (Item) -> Unit, onLeave: () -> Unit, onDownloads: () -> Unit) {
-    val scope = rememberCoroutineScope()
+fun MusicShell(nav: Nav, scope: CoroutineScope, tube: Tube, deck: Deck, mine: Mine, actions: MusicActions, room: Dp, onShare: (Item) -> Unit, onDownload: (Item) -> Unit, onLeave: () -> Unit, onDownloads: () -> Unit) {
     val now = deck.queue?.item?.id
     BackHandler { if (!nav.back()) onLeave() }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -157,7 +156,7 @@ private fun MusicFeed(feed: FeedState, list: LazyListState, end: PaddingValues, 
     var pulled by remember { mutableStateOf(false) }
     LaunchedEffect(pulled) { if (pulled) { delay(700); pulled = false } }
     LoadMore(list, feed)
-    PullToRefreshBox(pulled, { pulled = true; feed.load() }, Modifier.fillMaxSize()) {
+    PullToRefreshBox(pulled, { pulled = true; feed.load(true) }, Modifier.fillMaxSize()) {
         val got = feed.feed
         LazyColumn(Modifier.fillMaxSize().testTag("feed"), list, end) {
             head(got)
@@ -280,20 +279,23 @@ private fun MusicPage(stop: Stop, where: Where.Page, tube: Tube, mine: Mine, dec
         FeedState(scope, { if (list) tube.playlist(Site.MUSIC, item!!.id) else tube.page(Site.MUSIC, where.target.page, where.target.params) }, { tube.more(Site.MUSIC, "browse", it) })
     }
     val h = feed.feed?.header
+    // An artist's or a genre's page goes on with other things than songs.
+    val rest = feed.feed?.next.takeIf { item?.what == What.PLAYLIST || item?.what == What.ALBUM }
+    val inList = MusicActions({ i, l -> if (l != null && i.playable && deck.queue?.item?.id != i.id) deck.play(Site.MUSIC, l, l.indexOf(i).coerceAtLeast(0), h?.list, h?.title.orEmpty(), rest); actions.open(i, l) }, actions.page, actions.menu, actions.playAll)
     val kept = mineOf(mine, Mine.LATER, Site.MUSIC)
     Column {
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             Press(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack)
             Text(if (item == null) where.title else "", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        MusicFeed(feed, stop.list(), end, now, actions, item?.what == What.ALBUM) { got ->
+        MusicFeed(feed, stop.list(), end, now, inList, item?.what == What.ALBUM) { got ->
             if (item != null) item("head") {
                 val songs = got?.items.orEmpty().filter { it.playable }
                 val title = h?.title?.ifEmpty { null } ?: item.title
                 val saved = kept.any { it.id == item.id }
                 fun play(shuffle: Boolean) {
                     val list = if (shuffle) songs.shuffled() else songs
-                    if (list.isNotEmpty()) { deck.play(Site.MUSIC, list, 0, h?.list, title); actions.open(list.first(), null) }
+                    if (list.isNotEmpty()) { deck.play(Site.MUSIC, list, 0, h?.list, title, rest, shuffle); actions.open(list.first(), null) }
                 }
                 Column(Modifier.fillMaxWidth().padding(16.dp, 4.dp, 16.dp, 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
                     val artist = item.what == What.ARTIST

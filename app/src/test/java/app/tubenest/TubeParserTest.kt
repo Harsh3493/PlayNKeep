@@ -70,6 +70,12 @@ class TubeParserTest {
         assertEquals("fOT0BUpITw8", v.id); assertEquals("Peso Pluma", v.by); assertEquals("3:55", v.length); assertEquals(What.VIDEO, v.what)
     }
 
+    @Test fun mix() {
+        val v = { id: String -> "{\"playlistPanelVideoRenderer\":{\"videoId\":\"$id\",\"title\":{\"runs\":[{\"text\":\"T $id\"}]},\"lengthText\":{\"runs\":[{\"text\":\"3:34\"}]}}}" }
+        val items = TubeParser.mix(JSONObject("{\"contents\":{\"singleColumnWatchNextResults\":{\"playlist\":{\"playlist\":{\"contents\":[${v("abcdefghijk")},{\"other\":{}},${v("bbcdefghijk")}]}}}}}"))
+        assertEquals(listOf("abcdefghijk", "bbcdefghijk"), items.map { it.id }); assertEquals("3:34", items.first().length); assertTrue(TubeParser.mix(JSONObject("{}")).isEmpty())
+    }
+
     @Test fun somethingUnknownLeavesTheRest() {
         val f = TubeParser.feed(JSONObject("""{"contents":{"new":[{"brandNewRenderer":{"x":[1,null,"a"]}},{"videoRenderer":{"title":{}}},{"compactVideoRenderer":{"videoId":"abcdefghijk","title":{"simpleText":"T"}}}]}}"""))
         assertEquals(listOf("abcdefghijk"), f.items.map { it.id })

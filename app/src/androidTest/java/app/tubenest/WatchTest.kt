@@ -34,6 +34,7 @@ import app.tubenest.core.Site
 import app.tubenest.data.AppSettings
 import app.tubenest.playback.rememberPlayerState
 import app.tubenest.tube.Item
+import app.tubenest.tube.Repeat
 import app.tubenest.tube.What
 import app.tubenest.ui.Adaptive
 import app.tubenest.ui.Main
@@ -222,6 +223,85 @@ class WatchTest {
         until("suggestions") { rule.onAllNodesWithText("Subscriptions").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("songMini").assertIsDisplayed()
         assertTrue("still plays", app.watch.playing.value.let { it?.id == SONG && it.playing })
+    }
+
+    @Test fun backMakesASongSmallAlsoAfterChangingSites() {
+        rule.onNodeWithText("YouTube").performClick()
+        until("suggestions") { rule.onAllNodesWithContentDescription("More").fetchSemanticsNodes().size > 1 }
+        visit(Site.MUSIC, SONG)
+        until("song plays") { plays(SONG) }
+        rule.onNodeWithTag("songMini").performClick()
+        rule.waitForIdle()
+        back()
+        assertEquals("still in Music", Site.MUSIC, app.watch.open)
+        back()
+        until("only then leaves") { app.watch.open == null }
+        // Lists that were open before still load.
+        test.runOnMainSync { app.tube.forget(); app.watch.show(Site.YOUTUBE) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("feed").performTouchInput { swipeDown(height * 0.2f, height * 0.9f, 400) }
+        until("asks again", 20) { app.tube.size > 0 }
+    }
+
+    /** Android ends pages that aren't in use when memory runs short. */
+    @Test fun aPausedVideoStaysPausedWhenItsPageIsLost() {
+        visit(Site.YOUTUBE, LONG)
+        until("video plays") { plays(LONG) }
+        test.runOnMainSync { app.watch.seek(60_000) }
+        until("further on") { (app.watch.playing.value?.positionMs ?: 0) > 60_000 && plays(LONG) }
+        test.runOnMainSync { app.watch.pause() }
+        until("paused") { app.watch.playing.value?.playing == false }
+        val lost = app.watch.pages[Site.YOUTUBE]!!.web
+        test.runOnMainSync { lost.webViewRenderProcess!!.terminate() }
+        until("a new page") { app.watch.pages[Site.YOUTUBE].let { it != null && it.web !== lost } }
+        Thread.sleep(5_000)
+        assertEquals("still paused", false, app.watch.playing.value?.playing)
+        test.runOnMainSync { app.watch.play() }
+        until("goes on where it was") { plays(LONG) && app.watch.playing.value!!.positionMs > 58_000 }
+    }
+
+    @Test fun newAdRulesReachAPageThatIsOpen() {
+        val file = java.io.File(app.noBackupFilesDir, "ad-rules.json")
+        val before = if (file.exists()) file.readText() else null
+        try {
+            test.runOnMainSync { app.watch.show(Site.YOUTUBE) }
+            until("ready") { runBlocking(kotlinx.coroutines.Dispatchers.Main) { runCatching { app.tube.search(Site.YOUTUBE, "music") }.isSuccess } }
+            var mark = ""
+            fun marked() = test.runOnMainSync { app.watch.pages[Site.YOUTUBE]!!.web.evaluateJavascript("String(window.oldPage)") { mark = it } }
+            test.runOnMainSync { app.watch.pages[Site.YOUTUBE]!!.web.evaluateJavascript("window.oldPage = 1", null) }
+            test.runOnMainSync { app.watch.rulesChanged() }
+            marked(); until("same rules, same page", 5) { mark == "\"1\"" }
+            file.delete()
+            file.writeText(AdRules.write(AdRules.BUILT_IN + AdRules.Rule("set", listOf("nestTest", "undefined"))))
+            test.runOnMainSync { app.watch.rulesChanged() }
+            until("loads anew", 20) { marked(); mark == "\"undefined\"" }
+        } finally { if (before != null) file.writeText(before) else file.delete() }
+    }
+
+    @Test fun stoppingFromOutsideClosesThePlayer() {
+        visit(Site.YOUTUBE, LONG)
+        until("video plays") { plays(LONG) }
+        test.runOnMainSync { app.watch.stop() }
+        until("closed") { app.deck.queue == null && !tagged("miniPlayer") }
+    }
+
+    @Test fun aMixPlaysAndRepeatAllKeepsTheListAsItIs() {
+        var opened: Boolean? = null
+        test.runOnMainSync { app.watch.show(Site.YOUTUBE); app.deck.playList(Site.YOUTUBE, "RD$LONG", LONG) { opened = it } }
+        until("mix opens") { opened == true && app.deck.queue!!.items.size > 5 }
+        until("mix plays") { app.watch.playing.value?.playing == true }
+        test.runOnMainSync {
+            app.deck.repeat = Repeat.ALL
+            app.watch.show(Site.MUSIC)
+            app.deck.play(Site.MUSIC, listOf(Item(What.SONG, SONG, "Test"), Item(What.SONG, LONG, "Test 2")))
+        }
+        try {
+            until("song's facts") { app.deck.song != null }
+            rule.waitForIdle()
+            assertEquals(2, app.deck.queue!!.items.size)
+            test.runOnMainSync { app.deck.skip(1); app.deck.skip(1) }
+            assertEquals("back at the first", 0, app.deck.queue!!.at)
+        } finally { test.runOnMainSync { app.deck.repeat = Repeat.OFF } }
     }
 
     /** Before Android 12, Back would end the screen, and with it the page's window and the sound. */

@@ -135,9 +135,9 @@ class Nav {
 
 val BAR = 48.dp
 
+/** [scope] has to live as long as [nav], whose pages load in it. */
 @Composable
-fun TubeShell(nav: Nav, tube: Tube, deck: Deck, mine: Mine, suggest: Suggest, actions: Actions, shorts: Boolean, onShorts: () -> Unit, onLeave: () -> Unit, onDownloads: () -> Unit) {
-    val scope = rememberCoroutineScope()
+fun TubeShell(nav: Nav, scope: CoroutineScope, tube: Tube, deck: Deck, mine: Mine, suggest: Suggest, actions: Actions, shorts: Boolean, onShorts: () -> Unit, onLeave: () -> Unit, onDownloads: () -> Unit) {
     val c = MaterialTheme.colorScheme
     BackHandler { if (!nav.back()) onLeave() }
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
@@ -201,7 +201,7 @@ fun FeedList(feed: FeedState, list: LazyListState, actions: Actions, wide: Boole
     var pulled by remember { mutableStateOf(false) }
     LaunchedEffect(feed.feed, feed.failed, pulled) { if (pulled) { delay(600); pulled = false } }
     LoadMore(list, feed)
-    PullToRefreshBox(pulled, { pulled = true; feed.load() }, modifier.fillMaxSize()) {
+    PullToRefreshBox(pulled, { pulled = true; feed.load(true) }, modifier.fillMaxSize()) {
         val now = feed.feed
         LazyColumn(Modifier.fillMaxSize().testTag("feed"), list, PaddingValues(bottom = 24.dp)) {
             when {
@@ -268,7 +268,7 @@ private fun PlaylistPage(stop: Stop, item: Item, tube: Tube, deck: Deck, scope: 
     fun play(at: Item?, shuffle: Boolean = false) {
         val items = feed.feed?.items.orEmpty()
         val list = if (shuffle) items.shuffled() else items
-        deck.play(Site.YOUTUBE, list, at?.let { list.indexOf(it) } ?: 0, item.id, feed.feed?.header?.title ?: item.title)
+        deck.play(Site.YOUTUBE, list, at?.let { list.indexOf(it) } ?: 0, item.id, feed.feed?.header?.title ?: item.title, feed.feed?.next, shuffle)
     }
     FeedList(feed, stop.list(), Actions({ play(it); actions.open(it) }, actions.channel, actions.menu), false, true) { now ->
         Column(Modifier.padding(16.dp, 4.dp, 16.dp, 12.dp), Arrangement.spacedBy(10.dp)) {
