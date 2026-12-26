@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tubenest.App
+import app.tubenest.core.Links
 import app.tubenest.data.AppSettings
 import app.tubenest.playback.ArtProvider
 import app.tubenest.playback.PlayerActivity
@@ -93,28 +94,28 @@ fun Adaptive(content: @Composable () -> Unit) {
 }
 
 @Composable
-fun Shell(settings: AppSettings, player: PlayerState, onLink: (String) -> Unit) {
-    val queue = App.of(LocalContext.current).queue
+fun Shell(settings: AppSettings, player: PlayerState, place: Place, onPlace: (Place) -> Unit, onLink: (String) -> Unit) {
+    val app = App.of(LocalContext.current)
+    val queue = app.queue
     val items by queue.items.collectAsStateWithLifecycle()
     val shape = LocalWindowShape.current
-    var place by rememberSaveable { mutableStateOf(Place()) }
     val holder = rememberSaveableStateHolder()
     val before = place.back(shape.twoPane)
     val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val body = @Composable { modifier: Modifier, pad: PaddingValues ->
-        BackPages(place.page(shape.twoPane), before?.page(shape.twoPane), { before?.let { place = it } }, modifier) { p ->
+        BackPages(place.page(shape.twoPane), before?.page(shape.twoPane), { before?.let(onPlace) }, modifier) { p ->
             holder.SaveableStateProvider(p) {
                 val list = items.orEmpty()
                 when (p) {
-                    0 -> Home(list, player.controller, onLink, { place = Place(Screen.LIBRARY, from = Screen.HOME) }, { place = Place(Screen.SETTINGS, guide = true, from = Screen.HOME) }, pad)
+                    0 -> Home(list, player.controller, onLink, app.watch::show, { onPlace(Place(Screen.LIBRARY, from = Screen.HOME)) }, { onPlace(Place(Screen.SETTINGS, guide = true, from = Screen.HOME)) }, pad)
                     1 -> Library(list, player.controller, pad)
-                    2 -> SettingsScreen(settings, { place = Place(Screen.SETTINGS, guide = true) }, pad)
+                    2 -> SettingsScreen(settings, { onPlace(Place(Screen.SETTINGS, guide = true)) }, pad)
                     else -> Guide({ back?.onBackPressed() }, pad)
                 }
             }
         }
     }
-    val go = { s: Screen -> place = Place(s) }
+    val go = { s: Screen -> onPlace(Place(s)) }
 
     MenuHost { if (shape.rail) Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Rail(place.screen, go)
@@ -123,7 +124,8 @@ fun Shell(settings: AppSettings, player: PlayerState, onLink: (String) -> Unit) 
             MiniPlayer(player, Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
         }
     } else Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-        val hasPlayer = player.item != null && !player.isVideo
+        val watching by app.watch.playing.collectAsStateWithLifecycle()
+        val hasPlayer = watching != null || player.item != null && !player.isVideo
         val glass = LocalGlass.current
         val source = rememberGlassSource()
         body(if (glass) Modifier.fillMaxSize().glassSource(source) else Modifier.fillMaxSize(), PaddingValues(bottom = if (hasPlayer) 200.dp else 116.dp))
@@ -186,31 +188,51 @@ private fun Rail(screen: Screen, go: (Screen) -> Unit) {
     }
 }
 
+/** What is playing: a downloaded song, or something on YouTube's pages. The one that can be heard comes first. */
 @Composable
 private fun MiniPlayer(player: PlayerState, modifier: Modifier, source: GlassSource? = null) {
-    val brushes = LocalBrushes.current
     val context = LocalContext.current
+    val watch = App.of(context).watch
+    val page by watch.playing.collectAsStateWithLifecycle()
+    val song = player.item != null && !player.isVideo
+    val p = page?.takeIf { !song || !player.playing }
+    AnimatedVisibility(song || p != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+        if (p != null) MiniBar(
+            modifier, source, Links.thumbnail(p.id), p.title, p.author, if (p.durationMs > 0) p.positionMs.toFloat() / p.durationMs else 0f, p.playing,
+            { watch.show(p.site) }, watch::toggle, watch::next, watch::stop,
+        ) else MiniBar(
+            modifier, source, player.itemId?.let(ArtProvider::uri), player.item?.mediaMetadata?.title?.toString().orEmpty(), player.item?.mediaMetadata?.artist?.toString().orEmpty(),
+            if (player.duration > 0) player.position.toFloat() / player.duration else 0f, player.playing,
+            { context.startActivity(Intent(context, PlayerActivity::class.java)) }, player::toggle,
+            if (player.hasNext) ({ player.controller?.seekToNextMediaItem() }) else null, { player.controller?.run { stop(); clearMediaItems() } },
+        )
+    }
+}
+
+@Composable
+private fun MiniBar(
+    modifier: Modifier, source: GlassSource?, picture: Any?, title: String, author: String, progress: Float, playing: Boolean,
+    onOpen: () -> Unit, onToggle: () -> Unit, onNext: (() -> Unit)?, onStop: () -> Unit,
+) {
+    val brushes = LocalBrushes.current
     val c = MaterialTheme.colorScheme
-    AnimatedVisibility(player.item != null && !player.isVideo, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-        val glass = LocalGlass.current
-        val radius = if (glass) 28.dp else 22.dp
-        val shape = RoundedCornerShape(radius)
-        Row(
-            modifier.fillMaxWidth().then(if (glass) Modifier.glass(source, radius) else Modifier).pressable(shape) { context.startActivity(Intent(context, PlayerActivity::class.java)) }
-                .then(if (glass) Modifier else Modifier.background(c.surfaceContainerHighest)).drawBehind {
-                    val f = if (player.duration > 0) player.position.toFloat() / player.duration else 0f
-                    drawRect(brushes.bright, Offset(0f, size.height - 3.dp.toPx()), Size(size.width * f, 3.dp.toPx()))
-                }.padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ThumbBox(player.itemId?.let(ArtProvider::uri), Modifier.widthIn(max = 78.dp))
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(player.item?.mediaMetadata?.title?.toString().orEmpty(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(player.item?.mediaMetadata?.artist?.toString().orEmpty(), style = MaterialTheme.typography.bodySmall, color = if (glass) c.onSurface else c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            RoundIconButton(if (player.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (player.playing) "Pause" else "Play", player::toggle, filled = false)
-            if (player.hasNext) RoundIconButton(Icons.Rounded.SkipNext, "Next song", { player.controller?.seekToNextMediaItem() }, filled = false)
-            RoundIconButton(Icons.Rounded.Close, "Stop music", { player.controller?.run { stop(); clearMediaItems() } }, filled = false)
+    val glass = LocalGlass.current
+    val radius = if (glass) 28.dp else 22.dp
+    val shape = RoundedCornerShape(radius)
+    Row(
+        modifier.fillMaxWidth().then(if (glass) Modifier.glass(source, radius) else Modifier).pressable(shape, onClick = onOpen)
+            .then(if (glass) Modifier else Modifier.background(c.surfaceContainerHighest)).drawBehind {
+                drawRect(brushes.bright, Offset(0f, size.height - 3.dp.toPx()), Size(size.width * progress, 3.dp.toPx()))
+            }.padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ThumbBox(picture, Modifier.widthIn(max = 78.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(author, style = MaterialTheme.typography.bodySmall, color = if (glass) c.onSurface else c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        RoundIconButton(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause" else "Play", onToggle, filled = false)
+        if (onNext != null) RoundIconButton(Icons.Rounded.SkipNext, "Next", onNext, filled = false)
+        RoundIconButton(Icons.Rounded.Close, "Stop", onStop, filled = false)
     }
 }

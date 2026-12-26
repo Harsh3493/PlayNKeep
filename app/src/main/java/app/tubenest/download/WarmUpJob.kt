@@ -13,12 +13,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-/** Twice a day: refresh the engine and prepare YouTube's player script, so sharing a video stays quick. */
+/** Twice a day: refresh the ad rules and the engine and prepare YouTube's player script, so sharing a video stays quick. */
 class WarmUpJob : JobService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onStartJob(params: JobParameters): Boolean {
         scope.launch {
+            runCatching { App.of(this@WarmUpJob).rules.refresh() }
             runCatching { App.of(this@WarmUpJob).engine.warm() }
             jobFinished(params, false)
         }

@@ -17,8 +17,8 @@ android {
         applicationId = "app.tubenest"
         minSdk = 26
         targetSdk = 36
-        versionCode = 18
-        versionName = "1.17"
+        versionCode = 19
+        versionName = "1.18"
         ndk { abiFilters += abis }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -33,6 +33,7 @@ android {
     }
 
     buildTypes {
+        debug { applicationIdSuffix = ".debug" } // installs beside the real app, which tests would otherwise remove
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -74,9 +75,11 @@ dependencies {
     implementation("androidx.core:core-splashscreen:1.2.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
     implementation("androidx.window:window:1.5.0")
+    implementation("androidx.webkit:webkit:1.18.0")
     implementation("androidx.datastore:datastore-preferences:1.3.0")
     implementation("androidx.room:room-runtime:2.8.5")
     ksp("androidx.room:room-compiler:2.8.5")
+    implementation("androidx.media3:media3-common:1.11.2")
     implementation("androidx.media3:media3-exoplayer:1.11.2")
     implementation("androidx.media3:media3-session:1.11.2")
     implementation("androidx.media3:media3-ui:1.11.2")

@@ -35,6 +35,10 @@ data class AppSettings(
     val warmedAt: Long = 0,
     /** The folder chosen for downloads, as Android's folder picker returns it. Null is Download/TubeNest. */
     val saveTo: String? = null,
+    /** The button that floats over YouTube and YouTube Music. */
+    val floatingDownload: Boolean = true,
+    val hideShorts: Boolean = true,
+    val rulesCheckedAt: Long = 0,
 )
 
 class Settings(private val context: Context) {
@@ -51,6 +55,9 @@ class Settings(private val context: Context) {
             engineCheckedAt = p[ENGINE] ?: 0,
             warmedAt = p[WARMED] ?: 0,
             saveTo = p[SAVE_TO],
+            floatingDownload = p[FLOATING] ?: true,
+            hideShorts = p[NO_SHORTS] ?: true,
+            rulesCheckedAt = p[RULES] ?: 0,
         )
     }
 
@@ -64,6 +71,9 @@ class Settings(private val context: Context) {
     suspend fun setIntroDone(v: Boolean) = set(INTRO, v)
     suspend fun setEngineCheckedAt(v: Long) = set(ENGINE, v)
     suspend fun setWarmedAt(v: Long) = set(WARMED, v)
+    suspend fun setFloatingDownload(v: Boolean) = set(FLOATING, v)
+    suspend fun setHideShorts(v: Boolean) = set(NO_SHORTS, v)
+    suspend fun setRulesCheckedAt(v: Long) = set(RULES, v)
 
     suspend fun setSaveTo(v: String?) { context.store.edit { if (v == null) it.remove(SAVE_TO) else it[SAVE_TO] = v } }
 
@@ -83,5 +93,8 @@ class Settings(private val context: Context) {
         val ENGINE = longPreferencesKey("engineCheckedAt")
         val WARMED = longPreferencesKey("warmedAt")
         val SAVE_TO = stringPreferencesKey("saveTo")
+        val FLOATING = booleanPreferencesKey("floatingDownload")
+        val NO_SHORTS = booleanPreferencesKey("hideShorts")
+        val RULES = longPreferencesKey("rulesCheckedAt")
     }
 }

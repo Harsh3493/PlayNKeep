@@ -51,7 +51,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.media3.session.MediaController
 import app.tubenest.App
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.SmartDisplay
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import app.tubenest.core.Links
+import app.tubenest.core.Site
 import app.tubenest.data.DownloadItem
 import app.tubenest.data.Status
 
@@ -63,7 +70,7 @@ fun linkProblem(text: String?) = if (Links.isPlaylist(text)) PLAYLIST else NOT_A
 @Composable
 fun Home(
     items: List<DownloadItem>, controller: MediaController?,
-    onLink: (text: String) -> Unit, onSeeAll: () -> Unit, onHelp: () -> Unit, bottom: PaddingValues,
+    onLink: (text: String) -> Unit, onWatch: (Site) -> Unit, onSeeAll: () -> Unit, onHelp: () -> Unit, bottom: PaddingValues,
 ) {
     val active = remember(items) { items.filter { it.status != Status.DONE }.sortedWith(compareBy({ it.status != Status.RUNNING }, { it.createdAt })) }
     val done = remember(items) { items.filter { it.status == Status.DONE }.sortedByDescending { it.finishedAt }.take(6) }
@@ -97,10 +104,10 @@ fun Home(
 
     val pad = PaddingValues(start = 20.dp, end = 20.dp, top = if (shape.short) 12.dp else 20.dp, bottom = bottom.calculateBottomPadding() + 20.dp)
     if (shape.twoPane) TwoPane(
-        { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pad), if (shape.short) Arrangement.Top else Arrangement.Center) { Hero(onLink, showBrand = !shape.rail) } },
+        { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pad), if (shape.short) Arrangement.Top else Arrangement.Center) { Hero(onLink, onWatch, showBrand = !shape.rail) } },
         { LazyColumn(Modifier.fillMaxSize(), list, contentPadding = pad, verticalArrangement = Arrangement.spacedBy(12.dp)) { lists() } },
     ) else LazyColumn(Modifier.fillMaxSize(), list, contentPadding = pad, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item("hero") { Hero(onLink, showBrand = !shape.rail) }
+        item("hero") { Hero(onLink, onWatch, showBrand = !shape.rail) }
         lists()
     }
 }
@@ -132,7 +139,7 @@ fun ActiveHeading(active: List<DownloadItem>, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Hero(onLink: (String) -> Unit, showBrand: Boolean) {
+private fun Hero(onLink: (String) -> Unit, onWatch: (Site) -> Unit, showBrand: Boolean) {
     val c = MaterialTheme.colorScheme
     val context = LocalContext.current
     val focus = LocalFocusManager.current
@@ -145,13 +152,18 @@ private fun Hero(onLink: (String) -> Unit, showBrand: Boolean) {
     }
 
     Column {
-        if (showBrand) Row(Modifier.padding(bottom = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (showBrand) Row(Modifier.padding(bottom = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             BrandTile(40.dp)
             Spacer(Modifier.width(12.dp))
             Text("TubeNest", style = MaterialTheme.typography.titleLarge)
         }
-        Text("Paste a link,\nkeep the video", style = MaterialTheme.typography.displaySmall)
+        Text("Watch it here,\nkeep what you like", style = MaterialTheme.typography.displaySmall)
         Spacer(Modifier.height(18.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SiteTile(Site.YOUTUBE, Icons.Rounded.SmartDisplay, Color(0xFFD32F2F), Modifier.weight(1f)) { onWatch(Site.YOUTUBE) }
+            SiteTile(Site.MUSIC, Icons.Rounded.MusicNote, Color(0xFF8E24AA), Modifier.weight(1f)) { onWatch(Site.MUSIC) }
+        }
+        Text("Or paste a link", Modifier.padding(top = 22.dp, bottom = 10.dp), style = MaterialTheme.typography.titleMedium)
         Row(
             Modifier.fillMaxWidth().height(60.dp).background(c.surfaceContainerLow, MaterialTheme.shapes.medium)
                 .border(1.dp, if (problem != null) c.error else c.outlineVariant, MaterialTheme.shapes.medium).padding(start = 16.dp, end = 6.dp),
@@ -196,10 +208,22 @@ private fun Hero(onLink: (String) -> Unit, showBrand: Boolean) {
     }
 }
 
+/** Opens one of the sites. Large, with its name, so it can't be missed. */
+@Composable
+private fun SiteTile(site: Site, icon: ImageVector, color: Color, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.pressable(MaterialTheme.shapes.large, onClick = onClick).card().defaultMinSize(minHeight = 116.dp).padding(16.dp),
+        Arrangement.SpaceBetween,
+    ) {
+        Box(Modifier.size(44.dp).background(color, RoundedCornerShape(14.dp)), Alignment.Center) { Icon(icon, null, Modifier.size(26.dp), Color.White) }
+        Text(site.label, Modifier.padding(top = 14.dp), style = MaterialTheme.typography.titleMedium)
+    }
+}
+
 @Composable
 private fun Steps(onHelp: () -> Unit, modifier: Modifier) = Column(modifier.fillMaxWidth().card().padding(20.dp), Arrangement.spacedBy(16.dp)) {
     Text("The quick way", style = MaterialTheme.typography.titleLarge)
-    listOf("Open a video in YouTube and tap Share", "Pick TubeNest in the list", "Choose a quality and tap Download").forEachIndexed { i, s ->
+    listOf("Tap YouTube or YouTube Music above", "Play a video or a song", "Tap the floating Download button").forEachIndexed { i, s ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(32.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), Alignment.Center) {
                 Text("${i + 1}", color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.titleSmall)

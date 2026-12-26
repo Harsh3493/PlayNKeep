@@ -28,7 +28,12 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.SmartDisplay
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Download
@@ -108,6 +113,10 @@ private fun SettingsList(s: AppSettings, onGuide: (() -> Unit)?, bottom: Padding
     var version by remember { mutableStateOf("") }
     var updating by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
+    var checkingRules by remember { mutableStateOf(false) }
+    var rulesNote by remember { mutableStateOf<String?>(null) }
+    var askClear by remember { mutableStateOf(false) }
+    var cleared by remember { mutableStateOf(false) }
     LaunchedEffect(updating) { runCatching { app.engine.ready() }; version = app.engine.version() }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).padding(bottom = bottom.calculateBottomPadding()), Arrangement.spacedBy(12.dp)) {
@@ -123,6 +132,38 @@ private fun SettingsList(s: AppSettings, onGuide: (() -> Unit)?, bottom: Padding
             Line()
             SaveTo(s.saveTo)
         }
+
+        Heading("YouTube and YouTube Music")
+        Group {
+            Entry(
+                "Floating download button", "Shown while something plays", Icons.Rounded.Download,
+                Modifier.toggleable(s.floatingDownload, null, if (s.glass) null else ripple(), role = Role.Switch) { scope.launch { app.settings.setFloatingDownload(it) } },
+            ) { Toggle(s.floatingDownload, { scope.launch { app.settings.setFloatingDownload(it) } }) }
+            Line()
+            Entry(
+                "Hide Shorts", "Leaves only normal videos", Icons.Rounded.VisibilityOff,
+                Modifier.toggleable(s.hideShorts, null, if (s.glass) null else ripple(), role = Role.Switch) { scope.launch { app.settings.setHideShorts(it) } },
+            ) { Toggle(s.hideShorts, { scope.launch { app.settings.setHideShorts(it) } }) }
+            Line()
+            Entry("Ad rules", rulesNote ?: "Refresh themselves every day. Update them here if ads come back.", Icons.Rounded.Block) {
+                QuietButton(if (checkingRules) "Checking" else "Update", {
+                    checkingRules = true
+                    scope.launch {
+                        val ok = app.rules.refresh(force = true) == true
+                        if (ok) app.watch.rulesChanged()
+                        rulesNote = if (ok) "Updated just now." else "Couldn't update. Check your internet connection."
+                        checkingRules = false
+                    }
+                }, enabled = !checkingRules)
+            }
+            Line()
+            Entry("Clear YouTube data", if (cleared) "Cleared." else "Forgets what was watched here, and signs out", Icons.Rounded.DeleteSweep) { QuietButton("Clear", { askClear = true }) }
+        }
+        if (askClear) BackDialog(
+            { askClear = false }, "Clear YouTube data?", "What plays now stops, and suggestions start from nothing. Your downloads stay.",
+            confirm = { TextButton({ askClear = false; app.watch.clear(); cleared = true }) { Text("Clear") } },
+            dismiss = { TextButton({ askClear = false }) { Text("Keep it") } },
+        )
 
         Heading("Look")
         Group {
@@ -273,7 +314,9 @@ private fun <T> Pick(title: String, body: String, icon: ImageVector, options: Li
 private class Topic(val icon: ImageVector, val title: String, val body: String)
 
 private val topics = listOf(
-    Topic(Icons.Rounded.Share, "Download from YouTube", "Open a video in YouTube, tap Share and pick TubeNest. If you don't see it, tap More at the end of the row. The quality list opens over YouTube, and you can keep watching after you tap Download."),
+    Topic(Icons.Rounded.SmartDisplay, "YouTube and Music in TubeNest", "Tap YouTube or YouTube Music on Home. No account is needed. Play something, then tap the floating Download button to save it. Drag the button if it is in the way, or turn it off in Settings.\n\nThe sound goes on when you close the page, open another app or lock the phone. Stop it with the cross in the bar at the bottom of TubeNest."),
+    Topic(Icons.Rounded.Block, "If ads come back", "YouTube changes often. In Settings, tap Update next to Ad rules, then close and open the video again. If that doesn't help, a newer TubeNest is needed."),
+    Topic(Icons.Rounded.Share, "Download from the YouTube app", "Open a video in YouTube, tap Share and pick TubeNest. If you don't see it, tap More at the end of the row. The quality list opens over YouTube, and you can keep watching after you tap Download."),
     Topic(Icons.Rounded.TouchApp, "Download with a link", "Copy a video's link, open TubeNest and tap Paste link. Normal videos and Shorts both work."),
     Topic(Icons.AutoMirrored.Rounded.PlaylistPlay, "Whole playlists and albums", "Share a playlist from YouTube or YouTube Music, pick one quality and untick what you don't want. When you share a video from inside a playlist, tap Get the whole playlist. The files go in their own folder, numbered in the playlist's order. Watch later, Liked and endless mixes can't be downloaded."),
     Topic(Icons.Rounded.HighQuality, "Choose a video quality", "Tap Download as soon as the list opens, or wait a few seconds to see the size of every quality the video really has, from 4K down to 144p. If it doesn't have the one you picked, you get the next lower one."),
