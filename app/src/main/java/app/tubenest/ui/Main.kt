@@ -53,6 +53,6 @@ fun Main(watch: Watch, s: AppSettings, player: PlayerState, onLink: (String) -> 
         val above = if (site != null && !frame.small && app.deck.queue?.site == Site.MUSIC) onCover() else roomBelow(site, LocalWindowShape.current.rail, app.deck.queue?.site?.takeIf { frame.small })
         var kept by remember { mutableStateOf(above) }
         LaunchedEffect(moving, above) { if (!moving) kept = above }
-        Box(Modifier.zIndex(3f)) { DownloadButton(watch, s.floatingDownload, moving || frame.full || site != null && app.deck.queue?.item?.what == What.SHORT, if (moving) kept else above, onLink) }
+        Box(Modifier.zIndex(3f)) { DownloadButton(watch, s.floatingDownload, moving || frame.full || !frame.small && frame.covered || site != null && app.deck.queue?.item?.what == What.SHORT, if (moving) kept else above, onLink) }
     }
 }

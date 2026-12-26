@@ -2,6 +2,7 @@ package app.tubenest.ui.music
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -128,7 +129,7 @@ fun ShelfTitle(text: String, button: String? = null, onClick: () -> Unit = {}) =
 
 @Composable
 fun Outlined(text: String, onClick: () -> Unit) = Box(
-    Modifier.heightIn(min = 34.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp), Alignment.Center,
+    Modifier.heightIn(min = 34.dp).clip(CircleShape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp), Alignment.Center,
 ) { Text(text, style = MaterialTheme.typography.labelLarge) }
 
 /** Every shelf of an answer the way YouTube Music lays it out. [numbered] is for albums, whose songs all have the same cover. */
@@ -175,7 +176,7 @@ private fun SongPages(shelf: Shelf, now: String?, actions: MusicActions) = BoxWi
     val wide = (maxWidth - 40.dp).coerceAtMost(420.dp)
     LazyRow(state = list, flingBehavior = rememberSnapFlingBehavior(list)) {
         items(shelf.items.chunked(4)) { four ->
-            Column(Modifier.width(wide)) { four.forEach { i -> SongRow(i, i.id == now, onMenu = { actions.menu(i) }) { actions.open(i, null) } } }
+            Column(Modifier.width(wide)) { four.forEach { i -> SongRow(i, i.id == now, if (i.id == now) Modifier.padding(horizontal = 4.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF262626)) else Modifier, onMenu = { actions.menu(i) }) { actions.open(i, null) } } }
         }
     }
 }

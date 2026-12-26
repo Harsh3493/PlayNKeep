@@ -97,5 +97,6 @@ fun onCover(): Dp {
     return (shape.height - bars.calculateBottomPadding() - bars.calculateTopPadding() - COVER_TOP - side - 4.dp).coerceAtLeast(0.dp)
 }
 
-val COVER_TOP = 68.dp
-fun coverSide(width: Dp, height: Dp): Dp = minOf(width - 32.dp, height * 0.46f, 528.dp)
+val COVER_TOP = 64.dp
+/** As wide as YouTube Music has it, but smaller on short screens, where the buttons need the room. */
+fun coverSide(width: Dp, height: Dp): Dp = minOf(width - 56.dp, height - 484.dp, 528.dp).coerceAtLeast(120.dp)

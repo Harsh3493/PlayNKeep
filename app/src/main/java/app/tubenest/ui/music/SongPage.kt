@@ -1,12 +1,17 @@
 package app.tubenest.ui.music
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -14,19 +19,20 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -38,10 +44,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material.icons.rounded.FormatQuote
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
@@ -53,47 +65,57 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import app.tubenest.core.Playing
-import app.tubenest.core.Site
 import app.tubenest.tube.Deck
-import app.tubenest.tube.Feed
 import app.tubenest.tube.Item
 import app.tubenest.tube.Repeat
 import app.tubenest.tube.Tube
@@ -101,118 +123,382 @@ import app.tubenest.ui.player.FrameState
 import app.tubenest.ui.player.SeekBar
 import app.tubenest.ui.player.clock
 import app.tubenest.watch.Watch
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.toBitmap
 import java.io.IOException
 import kotlin.math.abs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /** What the song's buttons do. */
 class SongMarks(val liked: Boolean, val onLike: () -> Unit, val onSave: () -> Unit, val onShare: () -> Unit, val onDownload: () -> Unit, val onMenu: () -> Unit, val onArtist: () -> Unit)
 
-/** The large player. [way] is how far it slides down to become the small one. [picture] shows the video in place of the cover. */
+/** The small player and the bar under it are one surface. */
+val MINI_BACK = Color(0xFF1D1D1D)
+private val MINI_COVER = 48.dp
+private val MINI_EDGE = 16.dp
+private val Grey = Color(0xFFAAAAAA)
+
+/** Up to here the cover grows and the buttons move up with the sheet; from here on the player folds into the small bar at the top. Lyrics stop here. */
+private const val HALF = 0.4f
+
+private enum class Part { QUEUE, LYRICS }
+
+/** The sheet at the player's lower edge: 0 only its handle shows, 1 it reaches up to the small bar. */
+@Stable
+private class SheetState(private val scope: CoroutineScope) {
+    private val at = Animatable(0f)
+    var part by mutableStateOf(Part.QUEUE)
+    var way = 1f
+    val up get() = at.value
+    fun drag(px: Float) { scope.launch { at.snapTo((at.value - px / way).coerceIn(0f, 1f)) } }
+    fun go(to: Float, velocity: Float = 0f) { scope.launch { at.animateTo(to, spring(Spring.DampingRatioNoBouncy, 420f), velocity) } }
+    fun close() = go(0f)
+    fun shut() { scope.launch { at.snapTo(0f) } }
+
+    /** [velocity] in pixels, downwards. */
+    fun release(velocity: Float) {
+        val stops = if (part == Part.LYRICS) listOf(0f, HALF, 1f) else listOf(0f, 1f)
+        val now = at.value
+        go(
+            when {
+                velocity < -900 -> stops.firstOrNull { it > now + 0.01f } ?: 1f
+                velocity > 900 -> stops.lastOrNull { it < now - 0.01f } ?: 0f
+                else -> stops.minBy { abs(it - now) }
+            }, -velocity / way,
+        )
+    }
+}
+
+/**
+ * The large player, laid out like YouTube Music's (measured in its version 9.51). [way] is how far it slides down to become the small one, [bar] what lies below that.
+ * [picture] shows the video in place of the cover. Everything that moves is laid out once and only drawn elsewhere.
+ */
 @Composable
-fun BoxScope.SongPage(watch: Watch, deck: Deck, tube: Tube, state: FrameState, now: Playing?, marks: SongMarks, actions: MusicActions, way: Float, height: Float, coverSide: Dp, coverTop: Dp, picture: Boolean, hasPicture: Boolean, onPicture: (Boolean) -> Unit) {
+fun BoxScope.SongPage(watch: Watch, deck: Deck, tube: Tube, state: FrameState, now: Playing?, marks: SongMarks, actions: MusicActions, way: Float, bar: Float, height: Float, coverSide: Dp, coverTop: Dp, picture: Boolean, hasPicture: Boolean, onPicture: (Boolean) -> Unit) {
     val q = deck.queue ?: return
     val item = q.item
-    var sheet by remember { mutableStateOf<Int?>(null) }
-    var up by remember { mutableFloatStateOf(0f) }
-    val glow by animateColorAsState(tint(item.id), label = "glow")
+    val scope = rememberCoroutineScope()
+    val sheet = remember { SheetState(scope) }
+    val open by remember { derivedStateOf { sheet.up > 0f } }
+    val shade by animateColorAsState(rememberShade(item), label = "shade")
     val wayNow by rememberUpdatedState(way)
-    var coverAt by remember { mutableStateOf(Offset.Zero) }
-    Box(
+    val barNow by rememberUpdatedState(bar)
+    var lifting by remember { mutableStateOf(false) }
+    // Closed, the sheet always stands for the queue again.
+    LaunchedEffect(open) { state.covered = open; if (!open) sheet.part = Part.QUEUE }
+    LaunchedEffect(state.small) { if (state.small) sheet.shut() }
+    // Only there while it's open, so that it always comes before the player's own.
+    if (open && !state.small) BackHandler { sheet.close() }
+
+    BoxWithConstraints(
         Modifier.fillMaxSize().graphicsLayer {
             // Out of reach of any finger once it is small.
-            translationY = if (state.progress >= 1f) height * 2 else state.progress * way
-        }.background(Color.Black).background(Brush.verticalGradient(listOf(glow, Color.Black)))
+            translationY = if (state.progress >= 1f) height * 2 else state.progress * wayNow
+        }.drawWithContent {
+            // The bar comes up from below as this goes down.
+            clipRect(bottom = size.height - state.progress * (wayNow + barNow)) { this@drawWithContent.drawContent() }
+        }.drawBehind {
+            drawRect(Color.Black)
+            drawRect(Brush.verticalGradient(listOf(shade, deep(shade))))
             // Takes on the small player's colour on its way there.
-            .drawBehind { drawRect(MINI_BACK, alpha = state.progress) }.draggable(
-            rememberDraggableState { dy -> if (state.progress == 0f && (dy < 0 || up < 0)) up += dy else state.drag(dy / wayNow) }, Orientation.Vertical, enabled = !state.small,
-            onDragStarted = { up = 0f }, onDragStopped = { v -> if (up < -120f || up < 0 && v < -1200) sheet = 0 else state.release(v / wayNow); up = 0f },
+            drawRect(MINI_BACK, alpha = state.progress)
+        }.draggable(
+            rememberDraggableState { dy ->
+                if (state.progress == 0f && !lifting && sheet.up == 0f && dy < 0) { lifting = true; sheet.part = Part.QUEUE }
+                if (lifting || sheet.up > 0f) sheet.drag(dy) else state.drag(dy / wayNow)
+            }, Orientation.Vertical, enabled = !state.small,
+            onDragStarted = { lifting = sheet.up > 0f }, onDragStopped = { v -> if (lifting) sheet.release(v) else state.release(v / wayNow); lifting = false },
         ).testTag("songPage"),
     ) {
-        Column(Modifier.align(Alignment.TopCenter).widthIn(max = 560.dp).fillMaxSize().statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth().height(56.dp).graphicsLayer { alpha = leaving(state) }.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Tap(Icons.Rounded.KeyboardArrowDown, "Minimise", 48.dp, 30.dp) { state.shrink() }
-                Spacer(Modifier.weight(1f))
-                Row(Modifier.height(36.dp).background(Color(0x26FFFFFF), CircleShape).padding(3.dp)) {
-                    listOf("Song" to false, "Video" to true).forEach { (name, video) ->
-                        Box(Modifier.fillMaxHeight().clip(CircleShape).background(if (picture == video) Color(0x40FFFFFF) else Color.Transparent).clickable(!video || hasPicture, role = Role.Tab) { onPicture(video) }.padding(horizontal = 18.dp), Alignment.Center) { Text(name, color = Color.White.copy(alpha = if (!video || hasPicture) 1f else 0.35f), style = MaterialTheme.typography.labelLarge) }
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                Tap(Icons.Rounded.MoreVert, "More", 48.dp, 24.dp, onClick = marks.onMenu)
+        val density = LocalDensity.current
+        val w = constraints.maxWidth.toFloat()
+        val top = WindowInsets.statusBars.getTop(density).toFloat()
+        val under = WindowInsets.navigationBars.getBottom(density).toFloat()
+        fun px(d: Dp) = with(density) { d.toPx() }
+        fun dp(p: Float) = with(density) { p.toDp() }
+        val closedTop = height - under - px(84.dp)
+        val openTop = top + px(MUSIC_MINI)
+        sheet.way = closedTop - openTop
+        fun sheetTop() = lerp(closedTop, openTop, sheet.up)
+        val halfTop = lerp(closedTop, openTop, HALF)
+        val side = px(coverSide)
+        val coverY = top + px(coverTop)
+        // How wide the cover gets on the way, and where.
+        val grown = minOf(w, halfTop - px(104.dp))
+        val grownY = halfTop - px(128.dp) - grown
+        val titleY = coverY + side + minOf(px(24.dp), (closedTop - px(136.dp) - coverY - side - px(100.dp)) / 2)
+        fun early() = (sheet.up / HALF).coerceAtMost(1f)
+        fun late() = ((sheet.up - HALF) / (1f - HALF)).coerceIn(0f, 1f)
+        val narrow = Modifier.align(Alignment.TopCenter).widthIn(max = 560.dp).fillMaxWidth()
+
+        Covers(deck, q, state.small || open || !picture, Modifier.fillMaxWidth().height(coverSide).graphicsLayer {
+            val p = state.progress
+            val s: Float
+            val x: Float
+            val y: Float
+            val left = (w - side) / 2
+            if (p > 0f) {
+                s = lerp(1f, px(MINI_COVER) / side, p)
+                x = lerp(left, px(MINI_EDGE), p)
+                y = lerp(coverY, px(MUSIC_MINI - 2.dp - MINI_COVER) / 2, p)
+            } else {
+                s = lerp(lerp(side, grown, early()), px(MINI_COVER), late()) / side
+                x = lerp(lerp(left, (w - grown) / 2, early()), px(MINI_EDGE), late())
+                y = lerp(lerp(coverY, grownY, early()), top + px((MUSIC_MINI - MINI_COVER) / 2), late())
             }
-            // The cover itself becomes the small player's.
-            Box(Modifier.padding(top = (coverTop - 56.dp).coerceAtLeast(0.dp)).size(coverSide).onPlaced { coverAt = it.positionInParent() + (it.parentLayoutCoordinates?.positionInParent() ?: Offset.Zero) }.graphicsLayer {
-                val p = state.progress
-                transformOrigin = TransformOrigin(0f, 0f)
-                val s = lerp(1f, MINI_COVER.toPx() / size.width, p)
-                scaleX = s
-                scaleY = s
-                translationX = p * (MINI_EDGE.toPx() - coverAt.x)
-                translationY = p * ((MUSIC_MINI - 2.dp - MINI_COVER).toPx() / 2 - coverAt.y)
-            }) { if (!picture || state.small) Swipe(deck, Modifier.fillMaxSize()) { Cover(large(item.image), Modifier.fillMaxSize(), RoundedCornerShape(10.dp)) } }
-            Column(Modifier.fillMaxWidth().graphicsLayer { alpha = leaving(state) }.padding(horizontal = 20.dp).weight(1f), Arrangement.SpaceEvenly) {
-                Column {
-                    Text(item.title, Modifier.fillMaxWidth().basicMarquee(), style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp, lineHeight = 30.sp), maxLines = 1)
-                    Text(item.by, Modifier.clickable(item.byId != null) { marks.onArtist() }.padding(vertical = 3.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            transformOrigin = TransformOrigin(0f, 0f)
+            scaleX = s
+            scaleY = s
+            translationX = x - left * s
+            translationY = y
+        }, coverSide)
+        // So that the title can be read on the cover.
+        if (open) Box(Modifier.fillMaxWidth().height(dp(grown * 0.5f)).graphicsLayer { translationY = grownY + grown * 0.5f; alpha = early() * (1f - late() * 8f).coerceIn(0f, 1f) }.background(Brush.verticalGradient(listOf(Color.Transparent, deep(shade)))))
+
+        // The upper row.
+        Box(narrow.graphicsLayer { translationY = top; alpha = leaving(state) * (1f - late() * 2f).coerceIn(0f, 1f) }.height(48.dp).padding(horizontal = 8.dp)) {
+            Tap(Icons.Rounded.KeyboardArrowDown, "Minimise", 48.dp, 30.dp) { if (sheet.up > 0f) sheet.close() else state.shrink() }
+            Row(Modifier.align(Alignment.Center).height(36.dp).clip(CircleShape).background(Color(0x1FFFFFFF))) {
+                Way(Icons.Outlined.Headphones, "Song", !picture, hasPicture) { onPicture(false) }
+                if (hasPicture) Way(Icons.Outlined.PlayCircle, "Video", picture, true) { onPicture(true) }
+            }
+            Box(Modifier.align(Alignment.CenterEnd)) { Tap(Icons.Rounded.MoreVert, "More", 48.dp, 24.dp, onClick = marks.onMenu) }
+        }
+
+        Column(narrow.graphicsLayer { translationY = lerp(titleY, halfTop - px(191.dp), early()); alpha = leaving(state) * (1f - late() * 5f).coerceIn(0f, 1f) }.padding(horizontal = 20.dp)) {
+            Row(Modifier.clip(RoundedCornerShape(6.dp)).clickable(item.byId != null) { marks.onArtist() }, verticalAlignment = Alignment.CenterVertically) {
+                Text(item.title, Modifier.weight(1f, fill = false).basicMarquee(), Color.White, style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                if (item.byId != null) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.padding(start = 4.dp).size(24.dp), Grey)
+            }
+            Text(item.by, color = Grey, style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 19.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+
+        Row(narrow.graphicsLayer { translationY = titleY + px(70.dp) - (closedTop - sheetTop()); alpha = leaving(state) * (1f - sheet.up * 5f).coerceIn(0f, 1f) }.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.height(36.dp).clip(CircleShape).background(PILL), verticalAlignment = Alignment.CenterVertically) {
+                Mark(if (marks.liked) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp, if (marks.liked) "Liked" else "Like", Color.Transparent, marks.onLike)
+                Box(Modifier.size(1.dp, 22.dp).background(Color(0x33FFFFFF)))
+                // As in the original, what isn't liked is also left.
+                Box(Modifier.fillMaxHeight().width(48.dp).clickable(role = Role.Button) { if (marks.liked) marks.onLike(); deck.skip(1) }, Alignment.Center) { Icon(Icons.Outlined.ThumbDown, "Dislike", Modifier.size(20.dp), Color.White) }
+            }
+            if (deck.song?.lyrics != null) Mark(Icons.Rounded.FormatQuote, "Lyrics", PILL) { sheet.part = Part.LYRICS; sheet.go(HALF) }
+            Mark(Icons.Outlined.Download, "Download", PILL, marks.onDownload)
+            Mark(Icons.AutoMirrored.Outlined.PlaylistAdd, "Save", PILL, marks.onSave)
+            Mark(Icons.Outlined.Share, "Share", PILL, marks.onShare)
+        }
+
+        Column(narrow.graphicsLayer {
+            val gone = (1f - late() * 6f).coerceIn(0f, 1f)
+            // Not under the finger once it can't be seen.
+            translationY = if (gone == 0f) height * 2 else sheetTop() - px(136.dp)
+            alpha = leaving(state) * gone
+        }) {
+            Column(Modifier.height(40.dp).padding(horizontal = 20.dp)) {
+                var seeking by remember { mutableStateOf<Float?>(null) }
+                val whole = now?.durationMs ?: 0
+                Box(Modifier.height(14.dp)) { SeekBar(if (whole > 0) now!!.positionMs.toFloat() / whole else 0f, if (whole > 0) now!!.bufferedMs.toFloat() / whole else 0f, true, seeking, { seeking = it }, whole, { watch.seek((it * whole).toLong()) }, color = Color.White) }
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.SpaceBetween) {
+                    Text(clock(seeking?.let { (it * whole).toLong() } ?: now?.positionMs ?: 0), color = Grey, style = MaterialTheme.typography.bodySmall)
+                    Text(clock(whole), color = Grey, style = MaterialTheme.typography.bodySmall)
                 }
-                Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                    Mark(if (marks.liked) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp, if (marks.liked) "Liked" else "Like", marks.onLike)
-                    Mark(Icons.Outlined.Download, "Download", marks.onDownload)
-                    Mark(Icons.AutoMirrored.Outlined.PlaylistAdd, "Save", marks.onSave)
-                    Mark(Icons.Outlined.Share, "Share", marks.onShare)
+            }
+            Row(Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Tap(Icons.Rounded.Shuffle, if (deck.shuffled) "Shuffle on" else "Shuffle off", 56.dp, 26.dp, deck.shuffled) { deck.shuffle(!deck.shuffled) }
+                Tap(Icons.Rounded.SkipPrevious, "Previous", 56.dp, 46.dp) { watch.previous() }
+                Box(Modifier.size(72.dp).clip(CircleShape).background(Color.White).clickable(role = Role.Button) { watch.toggle() }, Alignment.Center) {
+                    if (now == null || now.waiting) CircularProgressIndicator(Modifier.size(34.dp), Color.Black, strokeWidth = 3.dp)
+                    else Icon(if (now.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (now.playing) "Pause" else "Play", Modifier.size(44.dp), Color.Black)
                 }
-                Column {
-                    var seeking by remember { mutableStateOf<Float?>(null) }
-                    val whole = now?.durationMs ?: 0
-                    SeekBar(if (whole > 0) now!!.positionMs.toFloat() / whole else 0f, if (whole > 0) now!!.bufferedMs.toFloat() / whole else 0f, true, seeking, { seeking = it }, whole, { watch.seek((it * whole).toLong()) }, color = Color.White)
-                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), Arrangement.SpaceBetween) {
-                        Text(clock(seeking?.let { (it * whole).toLong() } ?: now?.positionMs ?: 0), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                        Text(clock(whole), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    }
-                    if (now?.error?.isNotEmpty() == true) Text(now.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                Tap(Icons.Rounded.SkipNext, "Next", 56.dp, 46.dp) { watch.next() }
+                Tap(if (deck.repeat == Repeat.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, when (deck.repeat) { Repeat.OFF -> "Repeat off"; Repeat.ALL -> "Repeat all"; Repeat.ONE -> "Repeat this song" }, 56.dp, 26.dp, deck.repeat != Repeat.OFF) {
+                    deck.repeat = Repeat.entries[(deck.repeat.ordinal + 1) % 3]
                 }
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Tap(Icons.Rounded.Shuffle, if (deck.shuffled) "Shuffle on" else "Shuffle off", 56.dp, 26.dp, deck.shuffled) { deck.shuffle(!deck.shuffled) }
-                    Tap(Icons.Rounded.SkipPrevious, "Previous", 56.dp, 38.dp) { watch.previous() }
-                    Box(Modifier.size(72.dp).clip(CircleShape).background(Color.White).clickable(role = Role.Button) { watch.toggle() }, Alignment.Center) {
-                        if (now == null || now.waiting) CircularProgressIndicator(Modifier.size(34.dp), Color.Black, strokeWidth = 3.dp)
-                        else Icon(if (now.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (now.playing) "Pause" else "Play", Modifier.size(42.dp), Color.Black)
-                    }
-                    Tap(Icons.Rounded.SkipNext, "Next", 56.dp, 38.dp) { watch.next() }
-                    Tap(if (deck.repeat == Repeat.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, when (deck.repeat) { Repeat.OFF -> "Repeat off"; Repeat.ALL -> "Repeat all"; Repeat.ONE -> "Repeat this song" }, 56.dp, 26.dp, deck.repeat != Repeat.OFF) {
-                        deck.repeat = Repeat.entries[(deck.repeat.ordinal + 1) % 3]
+            }
+            if (now?.error?.isNotEmpty() == true) Text(now.error, Modifier.padding(horizontal = 20.dp), MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+        }
+
+        // The small bar at the top, above the open sheet.
+        if (open) Box(Modifier.fillMaxWidth().height(MUSIC_MINI).graphicsLayer { translationY = if (late() < 0.7f) -height else top; alpha = ((late() - 0.7f) / 0.3f).coerceIn(0f, 1f) }.clickable(onClickLabel = "Close the queue") { sheet.close() }) {
+            MiniRow(watch, item, now, false)
+        }
+
+        Column(
+            Modifier.fillMaxWidth().height(dp(height - openTop)).graphicsLayer { translationY = sheetTop(); alpha = leaving(state) }.clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+                .drawBehind { drawRect(sheetShade(shade), alpha = if (sheet.part == Part.LYRICS) late() else sheet.up) }.testTag("songSheet"),
+        ) {
+            Column(Modifier.fillMaxWidth().clickable(!open, onClickLabel = "Open the queue") { sheet.part = Part.QUEUE; sheet.go(1f) }.semantics { contentDescription = "Your queue" }, horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.padding(vertical = 6.dp).size(40.dp, 4.dp).background(Color(0x66FFFFFF), CircleShape))
+                val name = q.name.ifEmpty { q.items.first().title + " mix" }
+                Box(Modifier.fillMaxWidth().height(if (sheet.part == Part.QUEUE) 48.dp else 8.dp)) {
+                    if (sheet.part == Part.QUEUE) {
+                        Text(name, Modifier.align(Alignment.Center).padding(horizontal = 48.dp).graphicsLayer { alpha = (1f - sheet.up * 8f).coerceIn(0f, 1f) }, Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (open) Row(Modifier.fillMaxSize().graphicsLayer { alpha = (sheet.up * 5f).coerceAtMost(1f) }.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(name, Modifier.weight(1f), Color.White, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Tap(Icons.AutoMirrored.Outlined.PlaylistAdd, "Save to playlist", 48.dp, 26.dp, onClick = marks.onSave)
+                        }
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().height(56.dp).graphicsLayer { alpha = leaving(state) }, verticalAlignment = Alignment.CenterVertically) {
-                listOf("Up next", "Lyrics", "Related").forEachIndexed { i, name ->
-                    val there = when (i) { 1 -> deck.song?.lyrics != null; 2 -> deck.song?.related != null; else -> true }
-                    Box(Modifier.weight(1f).fillMaxHeight().clickable(there, role = Role.Tab) { sheet = i }, Alignment.Center) { Text(name, color = Color.White.copy(alpha = if (there) 0.85f else 0.3f), style = MaterialTheme.typography.titleSmall) }
+            if (open) Box(Modifier.fillMaxSize().graphicsLayer { alpha = (sheet.up * 5f).coerceAtMost(1f) }.nestedScroll(remember(sheet) { Pull(sheet) })) {
+                when (sheet.part) {
+                    Part.QUEUE -> Queue(deck, q, actions, sheetShade(shade), row(shade), dp(under) + 24.dp)
+                    Part.LYRICS -> Lyrics(deck, tube, dp(halfTop - openTop + under) + 24.dp)
                 }
             }
         }
     }
-    sheet?.let { QueueSheet(deck, tube, actions, it, { s -> sheet = s }) { sheet = null } }
 }
 
-private val MINI_BACK = Color(0xFF242424)
-private val MINI_COVER = 48.dp
-private val MINI_EDGE = 16.dp
+/** The list moves the sheet when it can't scroll itself. */
+private class Pull(private val sheet: SheetState) : NestedScrollConnection {
+    private var pulled = false
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (source != NestedScrollSource.UserInput || !pulled || available.y >= 0 || sheet.up >= 1f) return Offset.Zero
+        sheet.drag(available.y)
+        return Offset(0f, available.y)
+    }
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (source != NestedScrollSource.UserInput || available.y <= 0) return Offset.Zero
+        pulled = true
+        sheet.drag(available.y)
+        return Offset(0f, available.y)
+    }
+    override suspend fun onPreFling(available: Velocity): Velocity {
+        if (!pulled) return Velocity.Zero
+        pulled = false
+        sheet.release(available.y)
+        return available
+    }
+}
+
+private val PILL = Color(0x1FFFFFFF)
 
 /** Buttons and text are gone before the player is halfway down. */
 private fun leaving(state: FrameState) = (1f - state.progress * 2.5f).coerceIn(0f, 1f)
 
-/** A quiet colour of its own for every song, behind the player. */
-private fun tint(id: String): Color = Color.hsv((abs(id.hashCode()) % 360).toFloat(), 0.45f, 0.32f)
+private fun tone(c: Color, by: Float) = Color(c.red * by, c.green * by, c.blue * by)
+private fun deep(c: Color) = tone(c, 0.2f)
+private fun sheetShade(c: Color) = tone(c, 0.72f)
+private fun row(c: Color) = tone(c, 1.25f)
+
+/** The cover's own colour, dark enough for white text. */
+@Composable
+private fun rememberShade(item: Item): Color {
+    val context = LocalContext.current
+    return produceState(Color(0xFF2A2A2A), item.image) {
+        val url = item.image ?: return@produceState
+        val small = SingletonImageLoader.get(context).execute(ImageRequest.Builder(context).data(url).size(48).allowHardware(false).build()).image?.toBitmap(24, 24) ?: return@produceState
+        value = shadeOf(IntArray(24 * 24).also { small.getPixels(it, 0, 24, 0, 0, 24, 24) })
+    }.value
+}
+
+/** Strong colours count more than pale ones; a picture without any gives a grey. */
+fun shadeOf(pixels: IntArray): Color {
+    val hsv = FloatArray(3)
+    val weight = FloatArray(12)
+    val sums = Array(12) { FloatArray(2) }
+    for (p in pixels) {
+        val r = (p shr 16 and 255) / 255f
+        val g = (p shr 8 and 255) / 255f
+        val b = (p and 255) / 255f
+        val high = maxOf(r, g, b)
+        val span = high - minOf(r, g, b)
+        hsv[0] = if (span == 0f) 0f else 60f * when (high) { r -> ((g - b) / span + 6f) % 6f; g -> (b - r) / span + 2f; else -> (r - g) / span + 4f }
+        hsv[1] = if (high == 0f) 0f else span / high
+        val n = (hsv[0] / 30f).toInt().coerceIn(0, 11)
+        val k = hsv[1] * high
+        weight[n] += k
+        sums[n][0] += hsv[0] * k
+        sums[n][1] += hsv[1] * k
+    }
+    val best = weight.indices.maxBy { weight[it] }
+    if (weight[best] < pixels.size * 0.02f) return Color(0xFF2E2E2E)
+    return Color.hsv((sums[best][0] / weight[best]).coerceIn(0f, 359.9f), (sums[best][1] / weight[best]).coerceIn(0.25f, 0.8f), 0.24f)
+}
 
 @Composable
 private fun Tap(icon: ImageVector, label: String, size: Dp, picture: Dp, on: Boolean = true, onClick: () -> Unit) =
-    Box(Modifier.size(size).clip(CircleShape).clickable(role = Role.Button, onClick = onClick), Alignment.Center) { Icon(icon, label, Modifier.size(picture), Color.White.copy(alpha = if (on) 1f else 0.55f)) }
+    Box(Modifier.size(size).clip(CircleShape).clickable(role = Role.Button, onClick = onClick), Alignment.Center) { Icon(icon, label, Modifier.size(picture), Color.White.copy(alpha = if (on) 1f else 0.85f)) }
+
+/** Song or video. */
+@Composable
+private fun Way(icon: ImageVector, label: String, on: Boolean, choice: Boolean, onClick: () -> Unit) =
+    Box(Modifier.size(48.dp, 36.dp).clip(CircleShape).background(if (on && choice) Color(0x33FFFFFF) else Color.Transparent).clickable(choice, role = Role.Tab, onClick = onClick), Alignment.Center) { Icon(icon, label, Modifier.size(20.dp), Color.White.copy(alpha = if (choice) 1f else 0.4f)) }
 
 @Composable
-private fun Mark(icon: ImageVector, text: String, onClick: () -> Unit) = Row(
-    Modifier.height(36.dp).clip(CircleShape).background(Color(0x26FFFFFF)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+private fun Mark(icon: ImageVector, text: String, back: Color, onClick: () -> Unit) = Row(
+    Modifier.height(36.dp).clip(CircleShape).background(back).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
 ) { Icon(icon, null, Modifier.size(20.dp), Color.White); Text(text, color = Color.White, style = MaterialTheme.typography.labelLarge) }
+
+/** The cover with its neighbours a screen's width away: a swipe brings the next or the previous song. */
+@Composable
+private fun Covers(deck: Deck, q: Deck.Queue, shown: Boolean, modifier: Modifier, side: Dp) {
+    val scope = rememberCoroutineScope()
+    val by = remember { Animatable(0f) }
+    var width by remember { mutableIntStateOf(1) }
+    val at by rememberUpdatedState(q.at)
+    val last by rememberUpdatedState(q.items.lastIndex)
+    Box(modifier.onSizeChanged { width = it.width }.testTag("covers").pointerInput(Unit) {
+        val speed = VelocityTracker()
+        fun back() { scope.launch { by.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow)) } }
+        detectHorizontalDragGestures(
+            onDragStart = { speed.resetTracking() }, onDragCancel = { back() },
+            onDragEnd = {
+                val v = speed.calculateVelocity().x
+                val to = when { (by.value < -width * 0.4f || v < -900) && by.value < 0 && at < last -> 1; (by.value > width * 0.4f || v > 900) && by.value > 0 && at > 0 -> -1; else -> 0 }
+                if (to == 0) back() else scope.launch { by.animateTo(-to * width.toFloat(), spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow), v); deck.jump(at + to); by.snapTo(0f) }
+            },
+        ) { c, dx -> c.consume(); speed.addPosition(c.uptimeMillis, c.position); val stuck = by.value + dx < 0 && at >= last || by.value + dx > 0 && at <= 0; scope.launch { by.snapTo(by.value + if (stuck) dx * 0.3f else dx) } }
+    }, Alignment.Center) {
+        for (n in q.at - 1..q.at + 1) {
+            val item = q.items.getOrNull(n) ?: continue
+            // Keeps its picture when it becomes the middle one.
+            key(item.id) { Box(Modifier.size(side).graphicsLayer { translationX = (n - q.at) * width + by.value; alpha = if (n != q.at && by.value == 0f) 0f else 1f }) { if (shown || n != q.at) Cover(large(item.image), Modifier.fillMaxSize(), RoundedCornerShape(12.dp)) } }
+        }
+    }
+}
+
+/** The small player above the bar. */
+@Composable
+fun BoxScope.SongMini(watch: Watch, deck: Deck, state: FrameState, now: Playing?, above: Dp, way: Float) {
+    val item = deck.queue?.item ?: return
+    val wayNow by rememberUpdatedState(way)
+    val settled by remember { derivedStateOf { state.progress >= 1f } }
+    Box(
+        Modifier.align(Alignment.BottomCenter).padding(bottom = above).fillMaxWidth().height(MUSIC_MINI).graphicsLayer {
+            // Rides on the upper edge of the large one, and is out of reach while that is up.
+            alpha = ((state.progress - 0.8f) * 5f).coerceIn(0f, 1f)
+            translationY = if (state.progress < 0.8f) way * 2 else (state.progress - 1f) * way
+        }.drawBehind { if (state.progress >= 1f) drawRect(MINI_BACK) }.clickable(onClickLabel = "Open the player") { state.open() }.draggable(
+            rememberDraggableState { dy -> state.drag(dy / wayNow) }, Orientation.Vertical, onDragStopped = { v -> state.release(v / wayNow) },
+        ).testTag("songMini"),
+    ) {
+        MiniRow(watch, item, now, settled, deck)
+        val at = now?.let { if (it.durationMs > 0) it.positionMs.toFloat() / it.durationMs else 0f } ?: 0f
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(at.coerceIn(0f, 1f)).height(2.dp).background(Color.White))
+    }
+}
+
+/** Without its [cover] while the large one is on its way to that place. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MiniRow(watch: Watch, item: Item, now: Playing?, cover: Boolean, deck: Deck? = null) = Row(Modifier.fillMaxWidth().height(MUSIC_MINI).padding(start = MINI_EDGE), verticalAlignment = Alignment.CenterVertically) {
+    val words = @Composable {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Cover(item.image, Modifier.size(MINI_COVER).graphicsLayer { alpha = if (cover) 1f else 0f })
+            Column(Modifier.padding(start = 16.dp)) {
+                Text(item.title, Modifier.basicMarquee(), style = MaterialTheme.typography.titleSmall, maxLines = 1, color = Color.White)
+                Text(item.by, color = Grey, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+    if (deck != null) Swipe(deck, Modifier.weight(1f)) { words() } else Box(Modifier.weight(1f)) { words() }
+    if (now == null || now.waiting) Box(Modifier.size(48.dp), Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp), Color.White, strokeWidth = 2.dp) }
+    else Tap(if (now.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (now.playing) "Pause" else "Play", 48.dp, 30.dp) { watch.toggle() }
+    Tap(Icons.Rounded.SkipNext, "Next", 48.dp, 30.dp) { watch.next() }
+}
 
 /** Sideways for the next or the previous song. */
 @Composable
@@ -226,105 +512,53 @@ private fun Swipe(deck: Deck, modifier: Modifier, content: @Composable () -> Uni
     }.graphicsLayer { translationX = by; alpha = 1f - (abs(by) / width * 0.6f).coerceAtMost(0.6f) }) { content() }
 }
 
-/** The small player above the bar. */
+@Composable
+private fun Lyrics(deck: Deck, tube: Tube, end: Dp) {
+    val page = deck.song?.lyrics
+    val text by produceState<Pair<String, String>?>(null, page) { value = null; value = page?.let { try { tube.lyrics(it) } catch (e: IOException) { null } } ?: ("" to "") }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp, 12.dp, 24.dp, end).testTag("lyrics"), Arrangement.spacedBy(20.dp)) {
+        val t = text
+        if (t == null) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally), Color.White)
+        else if (t.first.isEmpty()) Text("No lyrics for this song.", color = Grey)
+        else { Text(t.first, color = Color.White, style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)); Text(t.second, color = Grey, style = MaterialTheme.typography.bodySmall) }
+    }
+}
+
+/** Tap to jump, pull the handle to move, hold for the menu, swipe sideways to take out. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun BoxScope.SongMini(watch: Watch, deck: Deck, state: FrameState, now: Playing?, above: Dp, way: Float) {
-    val item = deck.queue?.item ?: return
-    val wayNow by rememberUpdatedState(way)
-    Column(
-        Modifier.align(Alignment.BottomCenter).padding(bottom = above).fillMaxWidth().height(MUSIC_MINI).graphicsLayer {
-            // Rides on the upper edge of the large one, and is out of reach while that is up.
-            alpha = ((state.progress - 0.8f) * 5f).coerceIn(0f, 1f)
-            translationY = if (state.progress < 0.8f) way * 2 else (state.progress - 1f) * way
-        }.drawBehind { if (state.progress >= 1f) drawRect(MINI_BACK) }.clickable(onClickLabel = "Open the player") { state.open() }.draggable(
-                rememberDraggableState { dy -> state.drag(dy / wayNow) }, Orientation.Vertical, onDragStopped = { v -> state.release(v / wayNow) },
-            ).testTag("songMini"),
-    ) {
-        Row(Modifier.weight(1f).padding(start = MINI_EDGE, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Swipe(deck, Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Cover(item.image, Modifier.size(MINI_COVER).graphicsLayer { alpha = if (state.progress >= 1f) 1f else 0f })
-                    Column(Modifier.padding(start = 16.dp)) {
-                        Text(item.title, Modifier.basicMarquee(), style = MaterialTheme.typography.titleSmall, maxLines = 1, color = Color.White)
-                        Text(item.by, color = Color(0xFFAAAAAA), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-            if (now == null || now.waiting) Box(Modifier.size(48.dp), Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp), Color.White, strokeWidth = 2.dp) }
-            else Tap(if (now.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (now.playing) "Pause" else "Play", 48.dp, 30.dp) { watch.toggle() }
-            Tap(Icons.Rounded.SkipNext, "Next", 48.dp, 30.dp) { watch.next() }
-        }
-        val at = now?.let { if (it.durationMs > 0) it.positionMs.toFloat() / it.durationMs else 0f } ?: 0f
-        Box(Modifier.fillMaxWidth().height(2.dp).background(Color(0xFF3A3A3A))) { Box(Modifier.fillMaxWidth(at.coerceIn(0f, 1f)).fillMaxHeight().background(Color.White)) }
-    }
-}
-
-/** Up next, the lyrics and related music. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun QueueSheet(deck: Deck, tube: Tube, actions: MusicActions, part: Int, onPart: (Int) -> Unit, onClose: () -> Unit) = ModalBottomSheet(onClose, sheetState = rememberModalBottomSheetState(true), containerColor = Color(0xFF121212)) {
-    val q = deck.queue ?: return@ModalBottomSheet
-    val song = deck.song
-    Row(Modifier.fillMaxWidth().height(48.dp)) {
-        listOf("Up next", "Lyrics", "Related").forEachIndexed { i, name ->
-            Column(Modifier.weight(1f).clickable(role = Role.Tab) { onPart(i) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.weight(1f), Alignment.Center) { Text(name, color = if (part == i) Color.White else Color(0xFFAAAAAA), style = MaterialTheme.typography.titleSmall) }
-                Box(Modifier.fillMaxWidth(0.7f).height(2.dp).background(if (part == i) Color.White else Color.Transparent))
-            }
-        }
-    }
-    Box(Modifier.fillMaxWidth().fillMaxHeight(0.9f)) {
-        when (part) {
-            0 -> Queue(deck, q, actions)
-            1 -> {
-                val text by produceState<Pair<String, String>?>(null, song?.lyrics) { value = null; value = song?.lyrics?.let { try { tube.lyrics(it) } catch (e: IOException) { null } } ?: ("" to "") }
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp, 20.dp, 24.dp, 48.dp), Arrangement.spacedBy(20.dp)) {
-                    val t = text
-                    if (t == null) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally), Color.White)
-                    else if (t.first.isEmpty()) Text("No lyrics for this song.", color = Color(0xFFAAAAAA))
-                    else { Text(t.first, style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp, lineHeight = 31.sp)); Text(t.second, color = Color(0xFFAAAAAA), style = MaterialTheme.typography.bodySmall) }
-                }
-            }
-            else -> {
-                val feed by produceState<Feed?>(null, song?.related) { value = null; value = song?.related?.let { try { tube.page(Site.MUSIC, it) } catch (e: IOException) { null } } ?: Feed(emptyList()) }
-                val list = rememberLazyListState()
-                val closing = MusicActions({ i, l -> onClose(); actions.open(i, l) }, { t, n -> onClose(); actions.page(t, n) }, actions.menu, { onClose(); actions.playAll(it) })
-                LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = 48.dp)) { feed?.let { if (it.items.isEmpty()) item { Text("Nothing related.", Modifier.padding(24.dp), Color(0xFFAAAAAA)) } else musicShelves(it, q.item.id, closing) } ?: item { MusicSkeleton() } }
-            }
-        }
-    }
-}
-
-/** Tap to jump, hold the handle to move, swipe sideways to take out. */
-@Composable
-private fun Queue(deck: Deck, q: Deck.Queue, actions: MusicActions) {
+private fun Queue(deck: Deck, q: Deck.Queue, actions: MusicActions, back: Color, now: Color, end: Dp) {
     val list = rememberLazyListState(q.at)
     var held by remember { mutableStateOf<String?>(null) }
     var off by remember { mutableFloatStateOf(0f) }
-    if (q.name.isNotEmpty()) Text("Playing from ${q.name}", Modifier.padding(16.dp, 8.dp), Color(0xFFAAAAAA), style = MaterialTheme.typography.bodySmall)
-    LazyColumn(Modifier.fillMaxSize().padding(top = if (q.name.isNotEmpty()) 32.dp else 0.dp).testTag("queue"), list, PaddingValues(bottom = 48.dp)) {
+    LazyColumn(Modifier.fillMaxSize().testTag("queue"), list, PaddingValues(bottom = end)) {
         itemsIndexed(q.items, { _, i -> i.id }) { n, item ->
             var aside by remember { mutableFloatStateOf(0f) }
             var width by remember { mutableIntStateOf(1) }
             Row(
                 Modifier.then(if (held == item.id) Modifier else Modifier.animateItem()).onSizeChanged { width = it.width }.graphicsLayer { translationY = if (held == item.id) off else 0f; translationX = aside }
-                    .background(if (n == q.at) Color(0xFF2A2A2A) else Color(0xFF121212)).pointerInput(item.id) {
+                    .background(if (n == q.at) now else if (held == item.id || aside != 0f) back else Color.Transparent).pointerInput(item.id) {
                         detectHorizontalDragGestures(onDragEnd = { if (abs(aside) > width * 0.4f) deck.queue?.items?.indexOfFirst { it.id == item.id }?.let(deck::remove); aside = 0f }, onDragCancel = { aside = 0f }) { c, dx -> c.consume(); aside += dx }
-                    }, verticalAlignment = Alignment.CenterVertically,
+                    }.combinedClickable(onLongClick = { actions.menu(item) }) { deck.jump(n) }.fillMaxWidth().height(64.dp).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
-                SongRow(item, n == q.at, Modifier.weight(1f), onMenu = { actions.menu(item) }) { deck.jump(n) }
-                Box(Modifier.width(44.dp).heightIn(min = 72.dp).pointerInput(item.id) {
-                    detectDragGesturesAfterLongPress({ held = item.id; off = 0f }, { held = null; off = 0f }, { held = null; off = 0f }) { c, by ->
+                Box(Modifier.size(48.dp), Alignment.Center) {
+                    Cover(item.image, Modifier.fillMaxSize())
+                    if (n == q.at) Box(Modifier.fillMaxSize().background(Color(0x99000000), RoundedCornerShape(4.dp)), Alignment.Center) { Icon(Icons.Rounded.GraphicEq, "Playing", tint = Color.White) }
+                }
+                Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                    Text(item.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                    Text(item.under(), color = Grey, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                }
+                Box(Modifier.size(56.dp, 64.dp).pointerInput(item.id) {
+                    detectDragGestures({ held = item.id; off = 0f }, { held = null; off = 0f }, { held = null; off = 0f }) { c, by ->
                         c.consume()
                         off += by.y
-                        val at = deck.queue?.items?.indexOfFirst { it.id == item.id } ?: return@detectDragGesturesAfterLongPress
+                        val at = deck.queue?.items?.indexOfFirst { it.id == item.id } ?: return@detectDragGestures
                         val high = size.height
                         if (off > high * 0.6f && at < deck.queue!!.items.lastIndex) { deck.move(at, at + 1); off -= high } else if (off < -high * 0.6f && at > 0) { deck.move(at, at - 1); off += high }
                     }
-                }, Alignment.Center) { Icon(Icons.Rounded.DragHandle, "Move", tint = Color(0xFFAAAAAA)) }
+                }, Alignment.Center) { Icon(Icons.Rounded.DragHandle, "Move", tint = Grey) }
             }
         }
     }
-    LaunchedEffect(Unit) { list.scrollToItem(q.at) }
 }

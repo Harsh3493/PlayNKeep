@@ -38,6 +38,8 @@ class FrameState(private val scope: CoroutineScope) {
     /** How far the small player has been pushed aside, in pixels. */
     private val aside = Animatable(0f)
     var full by mutableStateOf(false)
+    /** The queue or the lyrics are over it. */
+    var covered by mutableStateOf(false)
     /** Going to be, or already is, small. */
     var small by mutableStateOf(true)
         private set

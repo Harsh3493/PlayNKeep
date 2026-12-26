@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.media3.session.MediaController
@@ -239,11 +240,26 @@ class WatchTest {
         until("song plays") { plays(SONG) }
         rule.onNodeWithTag("songMini").performClick()
         until("who sings, and more songs") { (app.deck.queue?.items?.size ?: 0) > 5 && app.deck.queue!!.item.by.isNotEmpty() }
-        rule.onNodeWithText("Up next").performClick()
-        until("queue") { tagged("queue") }
-        // A real key press, because the queue is a window of its own.
-        test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-        until("queue closes") { !tagged("queue") }
+        // Up with the queue: the player folds into a bar at the top.
+        rule.onNodeWithContentDescription("Your queue").performClick()
+        until("queue") { tagged("queue") && top("songSheet") < 700 }
+        back()
+        until("queue closes, and the song stays large") { !tagged("queue") && top("songPage") == 0f }
+        rule.onNodeWithTag("songPage").performTouchInput { swipeUp(height * 0.8f, height * 0.3f, 200) }
+        until("a swipe opens it too") { tagged("queue") && top("songSheet") < 700 }
+        rule.onNodeWithTag("queue").performTouchInput { swipeDown(height * 0.1f, height * 0.8f, 200) }
+        until("and closes it, as the list is at its top") { !tagged("queue") }
+        until("the song has lyrics") { rule.onAllNodesWithText("Lyrics").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Lyrics").performClick()
+        until("lyrics, half way up") { tagged("lyrics") && top("songSheet") > 700 }
+        back()
+        until("the queue's name is back") { !tagged("lyrics") && rule.onAllNodesWithText(" mix", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        val first = app.deck.queue!!.item.id
+        rule.onNodeWithTag("covers").performTouchInput { swipeLeft(width * 0.8f, width * 0.15f, 250) }
+        until("the next song") { app.deck.queue!!.item.id != first }
+        rule.onNodeWithTag("covers").performTouchInput { swipeRight(width * 0.15f, width * 0.8f, 250) }
+        until("the first again") { app.deck.queue!!.item.id == first }
+        until("it plays") { plays(SONG) }
         rule.onNodeWithTag("songPage").performTouchInput { swipeDown(height * 0.6f, height * 0.95f, 150) }
         rule.waitForIdle()
         // Over YouTube's lists, too.

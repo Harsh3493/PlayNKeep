@@ -37,7 +37,6 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Mood
 import androidx.compose.material.icons.outlined.Podcasts
 import androidx.compose.material.icons.outlined.Share
@@ -46,7 +45,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BookmarkAdded
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
@@ -59,6 +57,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -110,7 +113,7 @@ val MUSIC_MINI = 68.dp
 
 /** YouTube Music's Home, Search and Library, and the pages that open from them. [room] is what the small player covers. */
 @Composable
-fun MusicShell(nav: Nav, scope: CoroutineScope, tube: Tube, deck: Deck, mine: Mine, actions: MusicActions, room: Dp, onShare: (Item) -> Unit, onDownload: (Item) -> Unit, onLeave: () -> Unit, onDownloads: () -> Unit) {
+fun MusicShell(nav: Nav, scope: CoroutineScope, tube: Tube, deck: Deck, mine: Mine, actions: MusicActions, room: Dp, onShare: (Item) -> Unit, onDownload: (Item) -> Unit, onLeave: () -> Unit, shrunk: () -> Float, onDownloads: () -> Unit) {
     val now = deck.queue?.item?.id
     BackHandler { if (!nav.back()) onLeave() }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -132,10 +135,11 @@ fun MusicShell(nav: Nav, scope: CoroutineScope, tube: Tube, deck: Deck, mine: Mi
                     is Where.Channel, is Where.Playlist -> {}
                 }
             }
-            if (stop.where !is Where.Search) Row(Modifier.fillMaxWidth().background(Color(0xFF121212)).navigationBarsPadding().height(MUSIC_BAR), verticalAlignment = Alignment.CenterVertically) {
+            // Comes up from below as the large player goes down.
+            if (stop.where !is Where.Search) Row(Modifier.fillMaxWidth().graphicsLayer { translationY = (1f - shrunk()) * size.height }.background(MINI_BACK).navigationBarsPadding().height(MUSIC_BAR), verticalAlignment = Alignment.CenterVertically) {
                 Tab(Icons.Outlined.Home, Icons.Rounded.Home, "Home", nav.tab == 0) { nav.pick(0) }
                 Tab(Icons.Rounded.Search, Icons.Rounded.Search, "Search", nav.tab == 1) { if (nav.tab == 1 && !nav.deep) nav.go(Where.Search("")) else nav.pick(1) }
-                Tab(Icons.Outlined.LibraryMusic, Icons.Rounded.LibraryMusic, "Library", nav.tab == 2) { nav.pick(2) }
+                Tab(Icons.Outlined.BookmarkBorder, Icons.Rounded.Bookmark, "Library", nav.tab == 2) { nav.pick(2) }
             }
         }
     }
@@ -175,8 +179,7 @@ private fun MusicHome(stop: Stop, tube: Tube, mine: Mine, scope: CoroutineScope,
     val chip = stop.chip
     val feed = if (chip == null) first else stop.feeds.getOrPut(chip.label) { FeedState(scope, { tube.page(Site.MUSIC, HOME, chip.params) }, { tube.more(Site.MUSIC, "browse", it) }) }
     Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(26.dp).background(app.tubenest.ui.tube.Red, CircleShape), Alignment.Center) { app.tubenest.ui.BrandMark(Modifier.size(16.dp)) }
-        Text("TubeNest Music", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleLarge)
+        Box(Modifier.size(28.dp).background(app.tubenest.ui.tube.Red, CircleShape).semantics { contentDescription = "TubeNest Music" }, Alignment.Center) { app.tubenest.ui.BrandMark(Modifier.size(17.dp)) }
     }
     val chips = first.feed?.chips.orEmpty()
     if (chips.isNotEmpty()) Chips(chips, chip?.label, Modifier.heightIn(min = 56.dp).padding(horizontal = 4.dp, vertical = 4.dp)) { stop.chip = if (it.label == chip?.label) null else it }
@@ -187,7 +190,7 @@ private fun MusicHome(stop: Stop, tube: Tube, mine: Mine, scope: CoroutineScope,
 /** Three by three covers of what was heard last, with more pages at the side. */
 @Composable
 private fun ListenAgain(heard: List<MineItem>, actions: MusicActions) = Column {
-    ShelfTitle("Listen again")
+    Spacer(Modifier.height(16.dp))
     val pages = heard.chunked(9)
     val at = rememberPagerState { pages.size }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -220,13 +223,13 @@ private fun Explore(mine: Mine, actions: MusicActions, end: PaddingValues, onSea
     item {
         Row(Modifier.padding(16.dp, 8.dp).fillMaxWidth().height(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(role = Role.Button, onClick = onSearch).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Icon(Icons.Rounded.Search, null)
-            Text("Search songs, artists", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+            Text("Type to search", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
         }
     }
     item {
         val heard = mineOf(mine, Mine.HISTORY, Site.MUSIC).take(10)
         if (heard.isNotEmpty()) {
-            ShelfTitle("Recently played")
+            Text("Recent", Modifier.padding(16.dp, 20.dp, 16.dp, 12.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(heard, { it.id }) { h ->
                     Column(Modifier.width(72.dp).clickable { actions.open(h.item, null) }, Arrangement.spacedBy(6.dp)) {

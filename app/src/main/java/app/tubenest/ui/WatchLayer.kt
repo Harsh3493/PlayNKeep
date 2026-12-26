@@ -112,7 +112,13 @@ import app.tubenest.ui.player.ShortControls
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.ThumbUp
+import app.tubenest.ui.music.SongMenu
+import androidx.compose.material.icons.automirrored.outlined.QueueMusic
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.QueuePlayNext
 import androidx.compose.material.icons.outlined.Sensors
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.LibraryAdd
@@ -216,7 +222,7 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
                 }
             }
 
-            if (last == Site.MUSIC) MusicTheme { MusicShell(musicNav, scope, tube, deck, mine, music, if (q == null) 0.dp else if (song) MUSIC_MINI else 124.dp, { share(Site.MUSIC, it) }, { download(Site.MUSIC, it) }, watch::close) { watch.close(); onDownloads() } }
+            if (last == Site.MUSIC) MusicTheme { MusicShell(musicNav, scope, tube, deck, mine, music, if (q == null) 0.dp else if (song) MUSIC_MINI else 124.dp, { share(Site.MUSIC, it) }, { download(Site.MUSIC, it) }, watch::close, { if (song) state.progress else 1f }) { watch.close(); onDownloads() } }
             else TubeShell(tubeNav, scope, tube, deck, mine, suggest, actions, !s.hideShorts, { scope.launch { suggest.shorts().let { if (it.isNotEmpty()) { deck.play(Site.YOUTUBE, it); state.open() } } } }, watch::close) { watch.close(); onDownloads() }
             // The one that came last goes first, so these come anew with every new shell.
             key(last) {
@@ -253,7 +259,7 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
                         kept.orEmpty().any { it.list == Mine.LIKES && it.id == q.item.id }, { mine.toggle(Mine.LIKES, Site.MUSIC, q.item) }, { saving = Site.MUSIC to q.item }, { share(Site.MUSIC, q.item) }, { onDownload(q.item.link(Site.MUSIC)) },
                         { about = Site.MUSIC to q.item }, { q.item.byId?.let { music.open(Item(What.ARTIST, it, q.item.by), null) } },
                     ),
-                    music, songWay, h, coverSide, coverTop, picture, hasPicture, { wantsPicture = it },
+                    music, songWay, under + with(density) { bar.toPx() }, h, coverSide, coverTop, picture, hasPicture, { wantsPicture = it },
                 )
                 if (site != null) SongMini(watch, deck, state, now, with(density) { under.toDp() } + bar, songWay)
             }
@@ -265,7 +271,7 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
             }
             PlayerFrame(
                 // Behind everything while only the sound is wanted: taken off the screen, it would stall.
-                state, spots, deck::close, Modifier.zIndex(if (asks) 1.5f else if (q == null || song && !(picture && large)) -1f else 1f), !short, asks,
+                state, spots, deck::close, Modifier.zIndex(if (asks) 1.5f else if (q == null || song && !(picture && large && !state.covered)) -1f else 1f), !short, asks,
                 picture = { AndroidView(watch::attach, Modifier.fillMaxSize().testTag("web"), onRelease = watch::detach) },
                 controls = { val now by watch.playing.collectAsStateWithLifecycle(); if (q != null && short) {
                     val kept by mine.everything(Site.YOUTUBE).collectAsStateWithLifecycle()
@@ -278,13 +284,32 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
             val sheets = @Composable {
                 about?.let { (at, i) ->
                     val page = (nav.now.where as? Where.Own)?.page?.takeIf { p -> state.small && mine.has(p.list, at, i.id) }
-                    val extra = if (at == Site.YOUTUBE) emptyList() else buildList<Triple<ImageVector, String, () -> Unit>> {
+                    if (at == Site.MUSIC && i.playable) {
                         val playing = i.id == deck.queue?.item?.id
-                        if (i.playable && !playing) add(Triple(Icons.Outlined.Sensors, "Start radio") { deck.play(at, i); state.open() })
-                        if (i.playable) add(Triple(Icons.Outlined.ThumbUp, if (mine.has(Mine.LIKES, at, i.id)) "Remove from liked music" else "Add to liked music") { mine.toggle(Mine.LIKES, at, i) })
-                        else add(Triple(Icons.Outlined.LibraryAdd, if (mine.has(Mine.LATER, at, i.id)) "Remove from library" else "Save to library") { mine.toggle(Mine.LATER, at, i) })
-                        if (i.playable && i.byId != null) add(Triple(Icons.Outlined.Person, "Go to artist") { music.open(Item(What.ARTIST, i.byId, i.by), null) })
-                        if (playing) add(Triple(Icons.Outlined.Tune, "Sleep timer and playback") { menu = true })
+                        val kept by mine.everything(at).collectAsStateWithLifecycle()
+                        SongMenu(
+                            i, kept.orEmpty().any { it.list == Mine.LIKES && it.id == i.id }, { mine.toggle(Mine.LIKES, at, i) },
+                            listOf(
+                                Triple(Icons.Outlined.QueuePlayNext, "Play next") { deck.add(at, i, true) },
+                                Triple(Icons.AutoMirrored.Outlined.PlaylistAdd, "Save to playlist") { saving = at to i },
+                                Triple(Icons.Outlined.Share, "Share") { share(at, i) },
+                            ),
+                            buildList {
+                                add(Triple(Icons.Outlined.Sensors, "Start mix") { deck.play(at, i); state.open() })
+                                if (!playing) add(Triple(Icons.AutoMirrored.Outlined.QueueMusic, "Add to queue") { deck.add(at, i, false) })
+                                add(Triple(Icons.Outlined.Download, "Download") { download(at, i) })
+                                if (i.byId != null) add(Triple(Icons.Outlined.Person, "Go to artist") { music.open(Item(What.ARTIST, i.byId, i.by), null) })
+                                if (page != null) add(Triple(Icons.Outlined.Delete, "Remove from ${page.name}") { mine.remove(page.list, at, i.id) })
+                                if (playing) {
+                                    add(Triple(Icons.Outlined.Tune, "Sleep timer and playback") { menu = true })
+                                    add(Triple(Icons.Rounded.Close, "Dismiss queue") { deck.close() })
+                                }
+                            },
+                        ) { about = null }
+                        return@let
+                    }
+                    val extra = if (at == Site.YOUTUBE) emptyList() else buildList<Triple<ImageVector, String, () -> Unit>> {
+                        add(Triple(Icons.Outlined.LibraryAdd, if (mine.has(Mine.LATER, at, i.id)) "Remove from library" else "Save to library") { mine.toggle(Mine.LATER, at, i) })
                     }
                     ItemMenu(i, at, mine, page, extra, { deck.add(at, i, true) }, { saving = at to i }, { download(at, i) }, { share(at, i) }) { about = null }
                 }
