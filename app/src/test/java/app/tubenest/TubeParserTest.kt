@@ -70,6 +70,11 @@ class TubeParserTest {
         assertEquals("fOT0BUpITw8", v.id); assertEquals("Peso Pluma", v.by); assertEquals("3:55", v.length); assertEquals(What.VIDEO, v.what)
     }
 
+    @Test fun furtherPartsOfAPlaylist() {
+        val f = TubeParser.feed(JSONObject("""{"contents":{"singleColumnBrowseResultsRenderer":{}},"onResponseReceivedActions":[{"appendContinuationItemsAction":{"continuationItems":[{"compactVideoRenderer":{"videoId":"abcdefghijk","title":{"simpleText":"T"}}},{"continuationItemViewModel":{"continuationCommand":{"innertubeCommand":{"continuationCommand":{"token":"more"}}}}}]}}]}"""))
+        assertEquals(listOf("abcdefghijk"), f.items.map { it.id }); assertEquals("more", f.next)
+    }
+
     @Test fun mix() {
         val v = { id: String -> "{\"playlistPanelVideoRenderer\":{\"videoId\":\"$id\",\"title\":{\"runs\":[{\"text\":\"T $id\"}]},\"lengthText\":{\"runs\":[{\"text\":\"3:34\"}]}}}" }
         val items = TubeParser.mix(JSONObject("{\"contents\":{\"singleColumnWatchNextResults\":{\"playlist\":{\"playlist\":{\"contents\":[${v("abcdefghijk")},{\"other\":{}},${v("bbcdefghijk")}]}}}}}"))

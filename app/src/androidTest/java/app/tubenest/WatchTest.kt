@@ -278,6 +278,17 @@ class WatchTest {
         } finally { if (before != null) file.writeText(before) else file.delete() }
     }
 
+    @Test fun aLongListIsPlayedWholeAndWhatCannotPlayIsPassed() {
+        val feed = runBlocking(kotlinx.coroutines.Dispatchers.Main) { app.tube.playlist(Site.YOUTUBE, "PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI") }
+        assertTrue("comes in parts", feed.next != null)
+        test.runOnMainSync {
+            app.watch.show(Site.YOUTUBE)
+            app.deck.play(Site.YOUTUBE, listOf(Item(What.VIDEO, "aaaaaaaaaaa", "Not there")) + feed.items, next = feed.next)
+        }
+        until("the rest comes") { app.deck.queue!!.items.size > feed.items.size + 30 }
+        until("goes past the one that isn't there") { app.deck.queue!!.at > 0 && app.watch.playing.value?.playing == true }
+    }
+
     @Test fun stoppingFromOutsideClosesThePlayer() {
         visit(Site.YOUTUBE, LONG)
         until("video plays") { plays(LONG) }

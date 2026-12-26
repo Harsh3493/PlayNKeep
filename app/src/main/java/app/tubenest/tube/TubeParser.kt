@@ -6,9 +6,10 @@ import org.json.JSONObject
 /** Turns YouTube's answers into lists. Whatever it doesn't know is left out, never an error: YouTube changes often. */
 object TubeParser {
     fun feed(answer: JSONObject): Feed {
-        val body = answer.at("contents") ?: answer.list("onResponseReceivedActions").ifEmpty { answer.list("onResponseReceivedCommands") }.ifEmpty { answer.list("onResponseReceivedEndpoints") }.let(::JSONArray)
+        // Further parts of a list also have "contents", with nothing in them.
+        val parts = listOf("contents", "onResponseReceivedActions", "onResponseReceivedCommands", "onResponseReceivedEndpoints").mapNotNull { answer.at(it) }
         val out = Collector()
-        out.walk(body)
+        parts.forEach(out::walk)
         return Feed(out.shelves(), out.next, chips(answer), header(answer))
     }
 
