@@ -1,5 +1,27 @@
 package app.tubenest.ui.tube
 
+import kotlinx.coroutines.launch
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.Animatable
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -55,11 +77,11 @@ import app.tubenest.tube.Tube
 import java.io.IOException
 
 /** What the person did with a video on this phone. */
-class Marks(val liked: Boolean, val subscribed: Boolean, val onLike: () -> Unit, val onSubscribe: (Item) -> Unit, val onSave: () -> Unit, val onShare: () -> Unit, val onDownload: () -> Unit)
+class Marks(val liked: Boolean, val subscribed: Boolean, val onLike: () -> Unit, val onSubscribe: (Item) -> Unit, val onShare: () -> Unit, val onDownload: () -> Unit)
 
 /** Everything under the picture. */
 @Composable
-fun VideoPage(deck: Deck, tube: Tube, actions: Actions, marks: Marks, bottom: Dp, shorts: Boolean, modifier: Modifier = Modifier) {
+fun VideoPage(deck: Deck, tube: Tube, actions: Actions, marks: Marks, bottom: Dp, shorts: Boolean, front: Boolean, modifier: Modifier = Modifier) {
     val q = deck.queue ?: return
     val about = deck.about
     val item = q.item
@@ -70,8 +92,8 @@ fun VideoPage(deck: Deck, tube: Tube, actions: Actions, marks: Marks, bottom: Dp
     var comments by remember(item.id) { mutableStateOf(false) }
     LaunchedEffect(item.id) { list.scrollToItem(0) }
     if (related != null) LoadMore(list, related)
-    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("videoPage")) {
-        LazyColumn(Modifier.weight(1f), list, PaddingValues(bottom = bottom)) {
+    Box(modifier.fillMaxSize().clipToBounds().background(MaterialTheme.colorScheme.background).testTag("videoPage")) {
+        LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = bottom)) {
             item("head") { Head(item, about, marks, actions, { details = true }, { comments = true }) }
             // The rest of a playlist comes before suggestions.
             if (q.list != null && q.items.size > 1) {
@@ -81,35 +103,36 @@ fun VideoPage(deck: Deck, tube: Tube, actions: Actions, marks: Marks, bottom: Dp
             val feed = related?.feed
             if (feed != null) shelves(feed, actions, true, shorts) else item("wait") { Skeleton(true) }
         }
+        // Over this page only, so that the video stays in sight.
+        if (details && about != null) Under(front, { details = false }) { Description(about, bottom, it) }
+        if (comments && about?.comments != null) Under(front, { comments = false }) { CommentsList(tube, about.comments, about.commentCount, bottom, it) }
     }
-    if (details && about != null) Description(about) { details = false }
-    if (comments && about?.comments != null) CommentsSheet(tube, about.comments, about.commentCount) { comments = false }
 }
 
 @Composable
 private fun Head(item: Item, about: About?, marks: Marks, actions: Actions, onDetails: () -> Unit, onComments: () -> Unit) = Column {
     val c = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().clickable(about != null, onClick = onDetails).padding(16.dp, 14.dp, 16.dp, 6.dp)) {
-        Text(about?.title?.ifEmpty { null } ?: item.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
-        Text(
-            (about?.let { listOf(it.views, it.age) } ?: listOf(item.info)).filter { it.isNotEmpty() }.joinToString("  ") + if (about != null) "  ...more" else "",
-            Modifier.padding(top = 4.dp), c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
-        )
-    }
     val channel = about?.channel ?: item.byId?.let { Item(app.tubenest.tube.What.CHANNEL, it, item.by, byId = it, image = item.avatar) }
-    Row(Modifier.fillMaxWidth().clickable(channel != null) { channel?.let(actions.open) }.padding(16.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Avatar(channel?.image, channel?.title ?: item.by, 36.dp)
-        Text(channel?.title ?: item.by, Modifier.weight(1f, fill = false).padding(start = 12.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(channel?.info.orEmpty(), Modifier.weight(1f).padding(horizontal = 8.dp), c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-        if (channel != null) Pill(if (marks.subscribed) "Subscribed" else "Subscribe", strong = !marks.subscribed) { marks.onSubscribe(channel) }
+    Column(Modifier.fillMaxWidth().clickable(about != null, onClick = onDetails).padding(12.dp, 14.dp, 12.dp, 6.dp)) {
+        Text(about?.title?.ifEmpty { null } ?: item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge.copy(fontSize = 17.sp))
+        Row(Modifier.padding(top = 6.dp)) {
+            Text(channel?.title ?: item.by, Modifier.weight(1f, false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+            Text(
+                (about?.let { listOf(it.views, if (it.likes.any(Char::isDigit)) it.likes + " likes" else "", it.age) } ?: listOf(item.info)).filter { it.isNotEmpty() }.joinToString("  "),
+                Modifier.weight(1.6f, false).padding(horizontal = 8.dp), c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
+            )
+            if (about != null) Text("more", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+        }
     }
-    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp), Arrangement.spacedBy(8.dp)) {
-        Pill(about?.likes?.ifEmpty { null } ?: "Like", icon = if (marks.liked) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp, onClick = marks.onLike)
-        Pill("Download", icon = Icons.Outlined.Download, onClick = marks.onDownload)
-        Pill("Share", icon = Icons.Outlined.Share, onClick = marks.onShare)
-        Pill("Save", icon = Icons.Outlined.BookmarkAdd, onClick = marks.onSave)
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Avatar(channel?.image, channel?.title ?: item.by, 32.dp, Modifier.clickable(channel != null, "Open the channel") { channel?.let(actions.open) })
+        Box(Modifier.weight(1f).padding(horizontal = 8.dp)) { if (channel != null) Pill(if (marks.subscribed) "Subscribed" else "Subscribe", strong = !marks.subscribed) { marks.onSubscribe(channel) } }
+        Sign(if (marks.liked) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp, if (marks.liked) "Liked" else "Like", marks.onLike)
+        Sign(Icons.Outlined.Share, "Share", marks.onShare)
+        Sign(Icons.Outlined.Download, "Download", marks.onDownload)
+        Sign(Icons.Rounded.MoreHoriz, "More actions") { actions.menu(item) }
     }
-    if (about?.comments != null) Column(Modifier.fillMaxWidth().padding(16.dp, 8.dp, 16.dp, 14.dp).clip(RoundedCornerShape(12.dp)).background(c.surfaceVariant).clickable(onClick = onComments).padding(12.dp)) {
+    if (about?.comments != null) Column(Modifier.fillMaxWidth().padding(12.dp, 8.dp, 12.dp, 16.dp).clip(RoundedCornerShape(12.dp)).background(c.surfaceVariant).clickable(onClick = onComments).padding(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Comments", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(about.commentCount, color = c.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
@@ -123,26 +146,66 @@ private fun Head(item: Item, about: About?, marks: Marks, actions: Actions, onDe
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Description(about: About, onClose: () -> Unit) = ModalBottomSheet(onClose, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-    LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(20.dp, 0.dp, 20.dp, 40.dp)) {
+private fun Sign(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) = Box(Modifier.size(44.dp, 48.dp).clip(CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick), Alignment.Center) { Icon(icon, label, Modifier.size(24.dp)) }
+
+/** Comes up over the page under the video. Pulled down, by its head or by a list that is at its top, it goes again. */
+@Composable
+private fun Under(front: Boolean, onClose: () -> Unit, content: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val down = remember { Animatable(1f) }
+    var high by remember { mutableIntStateOf(1) }
+    fun close() { scope.launch { down.animateTo(1f, spring(stiffness = Spring.StiffnessMediumLow)); onClose() } }
+    fun drag(px: Float) { scope.launch { down.snapTo((down.value + px / high).coerceIn(0f, 1f)) } }
+    fun release(v: Float) { if (v > 1000 || v > -1000 && down.value > 0.25f) close() else scope.launch { down.animateTo(0f) } }
+    LaunchedEffect(Unit) { down.animateTo(0f, spring(Spring.DampingRatioNoBouncy, 420f)) }
+    if (front) BackHandler { close() }
+    val pull = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset = if (source == NestedScrollSource.UserInput && available.y < 0 && down.value > 0f) { drag(available.y); Offset(0f, available.y) } else Offset.Zero
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset = if (source == NestedScrollSource.UserInput && available.y > 0) { drag(available.y); Offset(0f, available.y) } else Offset.Zero
+            override suspend fun onPreFling(available: Velocity): Velocity = if (down.value > 0f) { release(available.y); available } else Velocity.Zero
+        }
+    }
+    Column(
+        Modifier.fillMaxSize().onSizeChanged { high = it.height.coerceAtLeast(1) }.graphicsLayer { translationY = down.value * size.height }.background(MaterialTheme.colorScheme.background).pointerInput(Unit) {}
+            .draggable(rememberDraggableState { drag(it) }, Orientation.Vertical, onDragStopped = { release(it) }).nestedScroll(pull).testTag("under"),
+    ) {
+        Box(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 6.dp).size(40.dp, 4.dp).background(MaterialTheme.colorScheme.outline, CircleShape))
+        content(::close)
+    }
+}
+
+@Composable
+private fun Description(about: About, bottom: Dp, onClose: () -> Unit) {
+    var whole by remember { mutableStateOf(false) }
+    LazyColumn(Modifier.fillMaxSize().testTag("description"), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, bottom)) {
         item {
-            Text("Description", style = MaterialTheme.typography.titleLarge)
-            Text(about.title, Modifier.padding(top = 14.dp), style = MaterialTheme.typography.titleMedium)
+            Row {
+                Text(about.title, Modifier.weight(1f).padding(top = 8.dp), style = MaterialTheme.typography.titleLarge)
+                Press(Icons.Rounded.Close, "Close", onClick = onClose)
+            }
+            about.channel?.let { ch -> Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Avatar(ch.image, ch.title, 24.dp); Text(ch.title, style = MaterialTheme.typography.bodyMedium) } }
             Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), Arrangement.SpaceEvenly) {
                 listOf(about.likes to "Likes", about.views.removeSuffix(" views") to "Views", about.date.ifEmpty { about.age } to "Published").filter { it.first.isNotEmpty() }.forEach { (value, name) ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(value, style = MaterialTheme.typography.titleMedium); Text(name, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
                 }
             }
-            androidx.compose.foundation.text.selection.SelectionContainer { Text(about.description, style = MaterialTheme.typography.bodyMedium) }
+            if (about.description.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable(!whole) { whole = true }.padding(12.dp)) {
+                if (whole) androidx.compose.foundation.text.selection.SelectionContainer { Text(about.description, style = MaterialTheme.typography.bodyMedium) }
+                else { Text(about.description, maxLines = 6, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium); Text("more", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.titleSmall) }
+            }
         }
     }
 }
 
+/** Over a Short, which has no page below it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CommentsSheet(tube: Tube, first: String, count: String, onClose: () -> Unit) {
+fun CommentsSheet(tube: Tube, first: String, count: String, onClose: () -> Unit) = ModalBottomSheet(onClose, containerColor = MaterialTheme.colorScheme.surfaceContainer) { CommentsList(tube, first, count, 32.dp, onClose) }
+
+@Composable
+private fun CommentsList(tube: Tube, first: String, count: String, bottom: Dp, onClose: () -> Unit) {
     val all = remember { mutableStateListOf<Comment>() }
     var next by remember { mutableStateOf<String?>(first) }
     var failed by remember { mutableStateOf(false) }
@@ -153,16 +216,15 @@ fun CommentsSheet(tube: Tube, first: String, count: String, onClose: () -> Unit)
         val token = next
         if (short && token != null) try { tube.comments(token).let { c -> all += c.items.filter { n -> all.none { it.id == n.id } }; next = c.next } } catch (e: IOException) { failed = true }
     }
-    ModalBottomSheet(onClose, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Comments  $count", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-            Box(Modifier.size(48.dp).clickable(onClick = onClose), Alignment.Center) { Icon(Icons.Rounded.Close, "Close") }
-        }
-        LazyColumn(Modifier.fillMaxWidth().testTag("comments"), list, PaddingValues(bottom = 32.dp)) {
-            itemsIndexed(all, { i, c -> "$i ${c.id}" }) { i, c -> CommentRow(tube, c) }
-            if (failed) item { Notice("Comments can't be loaded", "", "Try again") { failed = false } }
-            else if (next != null) item { Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp) } }
-        }
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Comments  $count", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+        Press(Icons.Rounded.Close, "Close", onClick = onClose)
+    }
+    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    LazyColumn(Modifier.fillMaxWidth().testTag("comments"), list, PaddingValues(bottom = bottom)) {
+        itemsIndexed(all, { i, c -> "$i ${c.id}" }) { i, c -> CommentRow(tube, c) }
+        if (failed) item { Notice("Comments can't be loaded", "", "Try again") { failed = false } }
+        else if (next != null) item { Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp) } }
     }
 }
 
@@ -172,10 +234,10 @@ private fun CommentRow(tube: Tube, c: Comment, inset: Dp = 0.dp) {
     var open by remember { mutableStateOf(false) }
     var replies by remember { mutableStateOf<List<Comment>?>(null) }
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp + inset, end = 20.dp, top = 10.dp, bottom = 6.dp)) {
-        Avatar(c.avatar, c.by, if (inset > 0.dp) 24.dp else 32.dp)
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp + inset, end = 16.dp, top = 10.dp, bottom = 6.dp)) {
+        Avatar(c.avatar, c.by, 24.dp)
         Column(Modifier.padding(start = 12.dp)) {
-            Text("${c.by} · ${c.age}", color = grey, style = MaterialTheme.typography.bodySmall)
+            Text("${c.by} • ${c.age}", color = grey, style = MaterialTheme.typography.bodySmall)
             Text(c.text, Modifier.padding(top = 2.dp).clickable { whole = !whole }, style = MaterialTheme.typography.bodyMedium, maxLines = if (whole) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis)
             if (c.likes.isNotEmpty()) Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Icon(Icons.Outlined.ThumbUp, "Likes", Modifier.size(14.dp), grey); Text(c.likes, color = grey, style = MaterialTheme.typography.bodySmall) }
             if (c.more != null && c.replies.isNotEmpty()) Text(if (open) "Hide replies" else c.replies, Modifier.clickable { open = !open }.padding(vertical = 10.dp), MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge)

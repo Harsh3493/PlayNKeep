@@ -1,5 +1,9 @@
 package app.tubenest.ui.player
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.PlayCircle
+import app.tubenest.core.Site
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,7 +52,7 @@ class PlayerChoices {
     var captions by mutableStateOf<String?>(null)
 }
 
-private enum class Part { ALL, QUALITY, EXACT, SPEED, CAPTIONS, SLEEP }
+private enum class Part { ALL, QUALITY, EXACT, SPEED, CAPTIONS, SLEEP, MORE }
 
 private val SPEEDS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 
@@ -60,19 +64,27 @@ private fun speed(r: Float) = if (r == 1f) "Normal" else "${if (r % 1f == 0f) r.
 fun PlayerMenu(watch: Watch, deck: Deck, now: Playing?, choices: PlayerChoices, onClose: () -> Unit) {
     var part by remember { mutableStateOf(Part.ALL) }
     fun done(what: () -> Unit) { what(); onClose() }
-    ModalBottomSheet(onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+    ModalBottomSheet(onClose, Modifier.padding(horizontal = 8.dp), sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp), containerColor = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 8.dp)) {
             val label = now?.levels?.firstOrNull { it.first == now.level }?.second.orEmpty()
             when (part) {
                 Part.ALL -> {
                     Line(Icons.Outlined.Tune, "Quality", when (choices.quality) { "auto" -> if (label.isEmpty()) "Auto" else "Auto ($label)"; "higher" -> "Higher picture quality"; "saver" -> "Data saver"; else -> label }) { part = Part.QUALITY }
-                    if (now?.captions?.isNotEmpty() == true) Line(Icons.Outlined.ClosedCaption, "Captions", now.captions.firstOrNull { it.first == choices.captions }?.second ?: "Off") { part = Part.CAPTIONS }
                     Line(Icons.Outlined.SlowMotionVideo, "Playback speed", speed(choices.rate)) { part = Part.SPEED }
+                    if (now?.captions?.isNotEmpty() == true) Line(Icons.Outlined.ClosedCaption, "Captions", now.captions.firstOrNull { it.first == choices.captions }?.second ?: "Off") { part = Part.CAPTIONS }
+                    // A song has too few choices to hide any.
+                    if (deck.queue?.site == Site.MUSIC) {
+                        Line(Icons.Outlined.Repeat, "Loop song", if (deck.repeat == Repeat.ONE) "On" else "Off") { done { deck.repeat = if (deck.repeat == Repeat.ONE) Repeat.OFF else Repeat.ONE } }
+                        Line(Icons.Outlined.Bedtime, "Sleep timer", when (val at = deck.sleepAt) { null -> "Off"; Long.MAX_VALUE -> "End of video"; else -> "${((at - System.currentTimeMillis()) / 60_000 + 1).coerceAtLeast(1)} min left" }) { part = Part.SLEEP }
+                    } else Line(Icons.Outlined.Settings, "More", "") { part = Part.MORE }
+                }
+                Part.MORE -> {
+                    if (deck.queue?.site != Site.MUSIC) Line(Icons.Outlined.PlayCircle, "Autoplay next video", if (deck.autoplay) "On" else "Off") { done { deck.autoplay = !deck.autoplay } }
                     Line(Icons.Outlined.Repeat, "Loop video", if (deck.repeat == Repeat.ONE) "On" else "Off") { done { deck.repeat = if (deck.repeat == Repeat.ONE) Repeat.OFF else Repeat.ONE } }
                     Line(Icons.Outlined.Bedtime, "Sleep timer", when (val at = deck.sleepAt) { null -> "Off"; Long.MAX_VALUE -> "End of video"; else -> "${((at - System.currentTimeMillis()) / 60_000 + 1).coerceAtLeast(1)} min left" }) { part = Part.SLEEP }
                 }
                 Part.QUALITY -> {
-                    Head("Quality for all videos")
+                    Head("Quality for all videos" + if (label.isEmpty()) "" else "  ·  $label")
                     fun pick(q: String) = done { choices.quality = q; watch.quality(level(q, now)) }
                     Pick("Auto", "Fits the picture to the connection", choices.quality == "auto") { pick("auto") }
                     Pick("Higher picture quality", "Uses more data", choices.quality == "higher") { pick("higher") }
@@ -107,11 +119,11 @@ fun level(choice: String, now: Playing?): String = when (choice) {
 }
 
 @Composable
-private fun Head(text: String) = Text(text, Modifier.padding(horizontal = 20.dp, vertical = 10.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+private fun Head(text: String) = Text(text, Modifier.padding(horizontal = 20.dp, vertical = 10.dp), style = MaterialTheme.typography.titleMedium)
 
 @Composable
 private fun Line(icon: ImageVector, title: String, value: String, onClick: () -> Unit) = Row(
-    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     Icon(icon, null, Modifier.size(24.dp))
     Spacer(Modifier.width(20.dp))

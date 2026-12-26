@@ -1,6 +1,7 @@
 package app.tubenest.watch
 
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Looper
@@ -41,11 +42,21 @@ class WatchService : MediaSessionService() {
         setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this).setNotificationId(NOTICE).build())
         addSession(session)
         scope.launch {
+            var played = false
             watch.playing.collect { p ->
                 player.refresh()
-                if (p == null) stopSelf()
+                // Not when it was never playing: a late notification of the service before this one can bring it back, and Android ends
+                // the app if it then goes without having shown itself. MediaSessionService takes care of that in onStartCommand.
+                if (p != null) played = true else if (played) stopSelf()
             }
         }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val answer = super.onStartCommand(intent, flags, startId)
+        // The app's own start, but by now nothing plays any more.
+        if (intent?.action == START && App.of(this).watch.playing.value == null) stopSelf(startId)
+        return answer
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
@@ -63,7 +74,11 @@ class WatchService : MediaSessionService() {
         super.onDestroy()
     }
 
-    private companion object { const val NOTICE = 2002 }
+    companion object {
+        private const val NOTICE = 2002
+        private const val START = "start"
+        fun start(context: Context) { context.startService(Intent(context, WatchService::class.java).setAction(START)) }
+    }
 }
 
 /** Presents the page's player to Android as if it were one of its own. */

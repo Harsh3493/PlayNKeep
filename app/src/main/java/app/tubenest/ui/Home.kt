@@ -223,7 +223,7 @@ private fun SiteTile(site: Site, icon: ImageVector, color: Color, modifier: Modi
 @Composable
 private fun Steps(onHelp: () -> Unit, modifier: Modifier) = Column(modifier.fillMaxWidth().card().padding(20.dp), Arrangement.spacedBy(16.dp)) {
     Text("The quick way", style = MaterialTheme.typography.titleLarge)
-    listOf("Tap YouTube or YouTube Music above", "Play a video or a song", "Tap the floating Download button").forEachIndexed { i, s ->
+    listOf("Tap YouTube or YouTube Music above", "Play a video or a song", "Tap Download").forEachIndexed { i, s ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(32.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), Alignment.Center) {
                 Text("${i + 1}", color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.titleSmall)

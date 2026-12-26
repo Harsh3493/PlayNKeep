@@ -81,7 +81,6 @@ fun mineOf(mine: Mine, list: Long, site: Site): List<MineItem> {
 @Composable
 fun SubsPage(stop: Stop, mine: Mine, suggest: Suggest, scope: CoroutineScope, actions: Actions, shorts: Boolean) = Column(Modifier.fillMaxSize()) {
     val subs = mineOf(mine, Mine.SUBSCRIPTIONS, Site.YOUTUBE)
-    Text("Subscriptions", Modifier.padding(16.dp, 12.dp), style = MaterialTheme.typography.titleLarge)
     if (subs.isEmpty()) return@Column Notice("No subscriptions yet", "Tap Subscribe under a video. The channel's new videos then show here. This stays on your phone and needs no account.")
     val key = subs.map { it.id }.sorted().joinToString(" ")
     val feed = stop.feeds.getOrPut(key) { FeedState(scope, suggest::subscriptions) { app.tubenest.tube.Feed(emptyList()) } }
@@ -105,8 +104,8 @@ fun YouPage(mine: Mine, onOpen: (MyPage) -> Unit, actions: Actions, onDownloads:
         item { Text("You", Modifier.padding(16.dp, 12.dp), style = MaterialTheme.typography.titleLarge) }
         item {
             Row(Modifier.fillMaxWidth().clickable { onOpen(MyPage(Mine.HISTORY, "History")) }.padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("History", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                Text("View all", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                Text("History", style = MaterialTheme.typography.titleLarge)
+                Icon(Icons.Rounded.ChevronRight, "View all", Modifier.padding(start = 4.dp), MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (history.isEmpty()) Text("Videos you watch show up here. Everything on this page stays on your phone.", Modifier.padding(16.dp, 4.dp, 16.dp, 16.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             else LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -1,5 +1,9 @@
 package app.tubenest.ui.player
 
+import kotlinx.coroutines.Job
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -36,7 +40,12 @@ import kotlin.math.abs
 class FrameState(private val scope: CoroutineScope) {
     private val shrink = Animatable(1f)
     /** How far the small player has been pushed aside, in pixels. */
-    private val aside = Animatable(0f)
+    private val aside = Animatable(Offset.Zero, Offset.VectorConverter)
+    /** The corner the small player rests in. */
+    var right by mutableStateOf(true)
+        private set
+    var lower by mutableStateOf(true)
+        private set
     var full by mutableStateOf(false)
     /** The queue or the lyrics are over it. */
     var covered by mutableStateOf(false)
@@ -47,31 +56,48 @@ class FrameState(private val scope: CoroutineScope) {
     /** Only read while drawing, so that nothing is laid out again while it moves. */
     val progress get() = shrink.value
     val push get() = aside.value
+    /** A finger is on it, also where it can't go any further. */
+    private var held by mutableStateOf(false)
     /** Neither of the two, or on its way. */
-    val moving get() = shrink.isRunning || shrink.value > 0f && shrink.value < 1f
+    val moving get() = held || shrink.isRunning || shrink.value > 0f && shrink.value < 1f || aside.value != Offset.Zero
 
     fun open() = settle(false)
     fun shrink() { full = false; settle(true) }
 
     private fun settle(toSmall: Boolean, velocity: Float = 0f) {
         small = toSmall
-        scope.launch { aside.snapTo(0f) }
-        scope.launch { shrink.animateTo(if (toSmall) 1f else 0f, spring(Spring.DampingRatioNoBouncy, 420f), velocity) }
+        scope.launch { aside.snapTo(Offset.Zero) }
+        scope.launch {
+            shrink.animateTo(if (toSmall) 1f else 0f, spring(Spring.DampingRatioNoBouncy, 420f), velocity)
+            // The next time it starts at the lower right again.
+            if (!toSmall) { right = true; lower = true }
+        }
     }
 
     /** [by] in parts of the whole way. */
-    fun drag(by: Float) { scope.launch { shrink.snapTo((shrink.value + by).coerceIn(0f, 1f)) } }
-    fun release(velocity: Float) = settle(if (abs(velocity) > 1.2f) velocity > 0 else shrink.value > if (small) 0.75f else 0.25f, velocity)
+    fun drag(by: Float) { held = true; scope.launch { shrink.snapTo((shrink.value + by).coerceIn(0f, 1f)) } }
+    fun release(velocity: Float) { held = false; settle(if (abs(velocity) > 1.2f) velocity > 0 else shrink.value > if (small) 0.75f else 0.25f, velocity) }
 
-    fun pushBy(px: Float) { scope.launch { aside.snapTo(aside.value + px) } }
-    fun releasePush(velocity: Float, width: Float, onAway: () -> Unit) {
+    fun pushBy(by: Offset) { held = true; scope.launch { aside.snapTo(aside.value + by) } }
+
+    /** To the corner it was thrown at, or away over the edge it rests at. */
+    fun releasePush(v: Offset, spots: Spots, onAway: () -> Unit) {
+        held = false
         scope.launch {
-            if (abs(aside.value) > width * 0.4f || abs(velocity) > 1500) {
-                val to = if ((if (abs(velocity) > 1500) velocity else aside.value) > 0) width * 1.6f else -width * 2.6f
-                aside.animateTo(to, spring(stiffness = Spring.StiffnessMediumLow), velocity)
+            val from = spots.small(this@FrameState)
+            val at = from.translate(aside.value)
+            val out = at.center.x > spots.large.right || at.center.x < spots.large.left
+            if (out || abs(v.x) > 1500 && abs(v.x) > 2 * abs(v.y) && v.x > 0 == right) {
+                aside.animateTo(Offset(if (at.center.x > spots.large.center.x) from.width * 1.6f else -from.width * 1.6f, aside.value.y), spring(stiffness = Spring.StiffnessMediumLow), v)
                 onAway()
-                aside.snapTo(0f)
-            } else aside.animateTo(0f)
+                aside.snapTo(Offset.Zero)
+                return@launch
+            }
+            val aim = at.center + v * 0.12f
+            right = aim.x > spots.large.center.x
+            lower = aim.y > spots.middle
+            aside.snapTo(at.topLeft - spots.small(this@FrameState).topLeft)
+            aside.animateTo(Offset.Zero, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow), v)
         }
     }
 }
@@ -79,9 +105,11 @@ class FrameState(private val scope: CoroutineScope) {
 @Composable
 fun rememberFrameState(): FrameState { val scope = rememberCoroutineScope(); return remember { FrameState(scope) } }
 
-/** The places of the picture, in pixels. */
-data class Spots(val large: Rect, val small: Rect) {
+/** The places of the picture, in pixels. The [small] one is at the lower right of the [area] it can be moved in, if it can. */
+data class Spots(val large: Rect, val small: Rect, val area: Rect? = null) {
     val way get() = (small.top - large.top).coerceAtLeast(1f)
+    val middle get() = area?.center?.y ?: small.center.y
+    fun small(state: FrameState) = if (area == null) small else Rect(Offset(if (state.right) small.left else area.left, if (state.lower) small.top else area.top), small.size)
 }
 
 /**
@@ -95,16 +123,21 @@ fun BoxScope.PlayerFrame(state: FrameState, spots: Spots, onAway: () -> Unit, mo
     val upNow by androidx.compose.runtime.rememberUpdatedState(spots)
     fun size(r: Rect) = with(density) { Modifier.size(r.width.toDp(), r.height.toDp()) }
     var up by remember { mutableStateOf(0f) }
+    val scope = rememberCoroutineScope()
+    var settling by remember { mutableStateOf<Job?>(null) }
 
     Box(
         modifier.then(size(spots.large)).graphicsLayer {
             val p = if (bare) 0f else state.progress
-            val s = lerp(1f, spots.small.width / spots.large.width, p)
+            val small = spots.small(state)
+            // Grows under the finger on the way to full screen, its lower edge staying where it is.
+            val grow = if (p == 0f && !state.full && up < 0) 1f + minOf(-up * 0.45f / spots.large.height, 0.3f) else 1f
+            val s = lerp(1f, small.width / spots.large.width, p) * grow
             transformOrigin = TransformOrigin(0f, 0f)
             scaleX = s
             scaleY = s
-            translationX = lerp(spots.large.left, spots.small.left, p) + state.push
-            translationY = lerp(spots.large.top, spots.small.top, p)
+            translationX = lerp(spots.large.left, small.left, p) + state.push.x - (grow - 1f) * spots.large.width / 2
+            translationY = lerp(spots.large.top, small.top, p) + state.push.y - (grow - 1f) * spots.large.height
             if (p > 0f) { clip = true; shape = RoundedCornerShape(corner * p / s) }
         },
     ) {
@@ -118,15 +151,15 @@ fun BoxScope.PlayerFrame(state: FrameState, spots: Spots, onAway: () -> Unit, mo
                     else state.drag(dy / upNow.way)
                 },
                 Orientation.Vertical, enabled = drags && !state.small,
-                onDragStarted = { up = 0f },
+                onDragStarted = { settling?.cancel(); up = 0f },
                 onDragStopped = { v ->
                     val far = with(density) { 56.dp.toPx() }
                     when {
                         state.full -> if (up > far || v > 1200) state.full = false
-                        up < -far || up < 0 && v < -1200 -> state.full = true
+                        up < -far || up < 0 && v < -1200 -> { state.full = true; state.release(0f) }
                         else -> state.release(v / upNow.way)
                     }
-                    up = 0f
+                    if (state.full || up > 0) up = 0f else settling = scope.launch { animate(up, 0f) { value, _ -> up = value } }
                 },
             ),
         ) { if (!state.small) controls() }
@@ -134,29 +167,23 @@ fun BoxScope.PlayerFrame(state: FrameState, spots: Spots, onAway: () -> Unit, mo
     // Its buttons keep their size, so they aren't drawn as part of the picture.
     if (state.small && !bare) Box(
         modifier.then(size(spots.small)).graphicsLayer {
-            translationX = spots.small.left + state.push
-            translationY = lerp(spots.large.top, spots.small.top, state.progress)
+            val small = spots.small(state)
+            translationX = small.left + state.push.x
+            translationY = lerp(spots.large.top, small.top, state.progress) + state.push.y
             alpha = ((state.progress - 0.8f) * 5f).coerceIn(0f, 1f)
         }.pointerInput(Unit) {
             val speed = VelocityTracker()
-            var vertical: Boolean? = null
-            var down = 0f
+            // Its own place moves along, so only the way counts.
+            var way = Offset.Zero
             detectDragGestures(
-                onDragStart = { speed.resetTracking(); vertical = null; down = 0f },
-                onDragEnd = {
-                    val v = speed.calculateVelocity()
-                    when {
-                        vertical != true -> state.releasePush(v.x, size.width.toFloat(), onAway)
-                        down > size.height * 0.4f -> onAway()
-                        else -> state.release(v.y / upNow.way)
-                    }
-                },
-                onDragCancel = { if (vertical == true) state.release(0f) else state.releasePush(0f, size.width.toFloat(), onAway) },
+                onDragStart = { speed.resetTracking(); way = Offset.Zero },
+                onDragEnd = { val v = speed.calculateVelocity(); state.releasePush(Offset(v.x, v.y), upNow, onAway) },
+                onDragCancel = { state.releasePush(Offset.Zero, upNow, onAway) },
             ) { change, by ->
                 change.consume()
-                speed.addPosition(change.uptimeMillis, change.position)
-                if (vertical == null) vertical = abs(by.y) > abs(by.x)
-                if (vertical == true) { if (state.progress >= 1f && by.y > 0) down += by.y else state.drag(by.y / upNow.way) } else state.pushBy(by.x)
+                way += by
+                speed.addPosition(change.uptimeMillis, way)
+                state.pushBy(by)
             }
         },
     ) { mini() }

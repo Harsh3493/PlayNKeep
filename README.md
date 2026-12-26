@@ -2,7 +2,7 @@
 
 Saves YouTube videos (4K to 144p, with or without sound) and MP3s to `Download/TubeNest/Video` and `Download/TubeNest/Audio`. For personal use, installed by APK.
 
-YouTube and YouTube Music also open inside the app, in screens that look and work like theirs, without ads and without an account. Subscriptions, likes, history and playlists stay on the phone. Whatever plays there can be saved with the floating Download button. Blocking ads is against YouTube's terms, so keep this off the Play Store.
+YouTube and YouTube Music also open inside the app, in screens that look and work like theirs, without ads and without an account. Subscriptions, likes, history and playlists stay on the phone. Whatever plays there can be saved with Download, under the video or above the song's time bar. Blocking ads is against YouTube's terms, so keep this off the Play Store.
 
 ## Install
 Ready-made files are in `dist/`:

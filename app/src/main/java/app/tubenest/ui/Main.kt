@@ -48,11 +48,9 @@ fun Main(watch: Watch, s: AppSettings, player: PlayerState, onLink: (String) -> 
         }
         // Under the pages when it isn't open, because a video that is taken off the screen stalls.
         WatchLayer(watch, app.tube, app.deck, app.mine, app.suggest, s, frame, onLink, { place = Place(Screen.LIBRARY) }, Modifier.zIndex(if (site == null) 0f else 2f))
-        // Out of the way while the player changes its size, and back at its new place.
+        // Only where there is no other way to download what plays: beside the small song, and on the app's own pages.
         val moving by remember { derivedStateOf { watch.open != null && frame.moving } }
-        val above = if (site != null && !frame.small && app.deck.queue?.site == Site.MUSIC) onCover() else roomBelow(site, LocalWindowShape.current.rail, app.deck.queue?.site?.takeIf { frame.small })
-        var kept by remember { mutableStateOf(above) }
-        LaunchedEffect(moving, above) { if (!moving) kept = above }
-        Box(Modifier.zIndex(3f)) { DownloadButton(watch, s.floatingDownload, moving || frame.full || !frame.small && frame.covered || site != null && app.deck.queue?.item?.what == What.SHORT, if (moving) kept else above, onLink) }
+        val song = app.deck.queue?.site == Site.MUSIC
+        Box(Modifier.zIndex(3f)) { DownloadButton(watch, s.floatingDownload, site != null && (moving || !song || !frame.small), roomBelow(site, LocalWindowShape.current.rail), onLink) }
     }
 }

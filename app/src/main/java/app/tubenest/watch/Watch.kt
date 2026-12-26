@@ -311,7 +311,7 @@ class Watch(private val app: Context, private val rules: RuleStore) {
         now.value = p
         if (changed) {
             arrange()
-            if (p?.playing == true) runCatching { app.startService(Intent(app, WatchService::class.java)) }.onFailure { Log.w(TAG, "no controls", it) }
+            if (p?.playing == true) runCatching { WatchService.start(app) }.onFailure { Log.w(TAG, "no controls", it) }
         }
     }
 

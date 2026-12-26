@@ -79,22 +79,13 @@ fun DownloadButton(watch: Watch, on: Boolean, hidden: Boolean, above: Dp, onDown
 }
 
 /**
- * How much the floating button leaves free at the bottom until it is moved: the bar and the [mini] player.
+ * How much the floating button leaves free at the bottom until it is moved: the bar and the small song.
  * On the app's own pages it rests at the top, away from the buttons of running downloads.
  */
-fun roomBelow(site: Site?, rail: Boolean, mini: Site?): Dp = when {
-    site != null -> (if (site == Site.MUSIC) 64.dp else 48.dp) + when (mini) { null -> 0.dp; Site.MUSIC -> 68.dp; Site.YOUTUBE -> 124.dp }
+fun roomBelow(site: Site?, rail: Boolean): Dp = when {
+    site != null -> (if (site == Site.MUSIC) 64.dp else 48.dp) + 68.dp
     rail -> 84.dp
     else -> Dp.Infinity
-}
-
-/** On the lower corner of the song's cover, where it covers no button. */
-@Composable
-fun onCover(): Dp {
-    val shape = LocalWindowShape.current
-    val bars = WindowInsets.safeDrawing.asPaddingValues()
-    val side = coverSide(shape.width, shape.height)
-    return (shape.height - bars.calculateBottomPadding() - bars.calculateTopPadding() - COVER_TOP - side - 4.dp).coerceAtLeast(0.dp)
 }
 
 val COVER_TOP = 64.dp

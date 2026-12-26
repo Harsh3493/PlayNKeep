@@ -174,6 +174,7 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
             },
             channel = { v -> v.byId?.let { go(Site.YOUTUBE, Where.Channel(Item(What.CHANNEL, it, v.by, byId = it, image = v.avatar))) } },
             menu = { about = Site.YOUTUBE to it },
+            save = { saving = Site.YOUTUBE to it },
         )
     }
     val music = remember {
@@ -218,7 +219,10 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
                 } else {
                     val wide = minOf(w, h * 0.55f * 16 / 9)
                     val at = if (state.full) Rect(0f, 0f, w, h) else if (short) Rect(0f, top, w, h - under) else Rect(Offset((w - wide) / 2, top), Size(wide, wide * 9 / 16))
-                    Spots(at, Rect(Offset(w - (192 + 8).dp.toPx(), h - under - (bar + 108.dp + 16.dp).toPx()), Size(192.dp.toPx(), 108.dp.toPx())))
+                    // Above the bar, and above the keyboard while something is typed.
+                    val area = Rect(8.dp.toPx(), top + 8.dp.toPx(), w - 8.dp.toPx(), h - maxOf(under + bar.toPx(), keyboard) - 16.dp.toPx())
+                    val card = Size(192.dp.toPx(), 108.dp.toPx())
+                    Spots(at, Rect(Offset(area.right - card.width, area.bottom - card.height), card), area)
                 }
             }
 
@@ -237,16 +241,16 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
             } else if (q != null && !song) {
                 // The page behind comes into sight as the picture goes down.
                 val back = if (dark) MaterialTheme.colorScheme.background else Color.Black
-                Box(Modifier.fillMaxSize().graphicsLayer { translationY = if (state.progress >= 1f) h * 2 else 0f }.drawBehind { drawRect(back, alpha = 1f - state.progress) }.pointerInput(Unit) {}) {
+                Box(Modifier.fillMaxSize().graphicsLayer { translationY = if (state.progress >= 1f) h * 2 else 0f }.drawBehind { drawRect(back, alpha = (1f - (state.progress - 0.2f) / 0.45f).coerceIn(0f, 1f)) }.pointerInput(Unit) {}) {
                     val kept by mine.everything(Site.YOUTUBE).collectAsStateWithLifecycle()
                     VideoPage(
                         deck, tube, actions,
                         Marks(
                             kept.orEmpty().any { it.list == Mine.LIKES && it.id == q.item.id }, kept.orEmpty().any { it.list == Mine.SUBSCRIPTIONS && it.id == (deck.about?.channel?.id ?: q.item.byId) },
-                            { mine.toggle(Mine.LIKES, Site.YOUTUBE, q.item) }, { mine.toggle(Mine.SUBSCRIPTIONS, Site.YOUTUBE, it) }, { saving = Site.YOUTUBE to q.item }, { share(Site.YOUTUBE, q.item) }, { onDownload(q.item.link(Site.YOUTUBE)) },
+                            { mine.toggle(Mine.LIKES, Site.YOUTUBE, q.item) }, { mine.toggle(Mine.SUBSCRIPTIONS, Site.YOUTUBE, it) }, { share(Site.YOUTUBE, q.item) }, { onDownload(q.item.link(Site.YOUTUBE)) },
                         ),
-                        with(density) { under.toDp() } + 16.dp, !s.hideShorts, // Stays under the picture, and is gone before it could cross the list's own text.
-                        Modifier.graphicsLayer { val p = state.progress; translationY = p * spots.way; alpha = (1f - p * 3f).coerceIn(0f, 1f) }.padding(top = with(density) { if (state.full) 0.dp else spots.large.bottom.toDp() }),
+                        with(density) { under.toDp() } + 16.dp, !s.hideShorts, large && !state.full, // Stays under the picture, and is gone before it could cross the list's own text.
+                        Modifier.graphicsLayer { val p = state.progress; translationY = p * spots.way; alpha = (1f - p * 4f).coerceIn(0f, 1f) }.padding(top = with(density) { if (state.full) 0.dp else spots.large.bottom.toDp() }),
                     )
                 }
             }

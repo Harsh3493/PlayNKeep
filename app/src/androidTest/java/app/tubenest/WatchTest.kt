@@ -79,6 +79,9 @@ class WatchTest {
         rule.onNodeWithTag("miniPlayer").performClick()
         until("large") { tagged("picture") && !tagged("miniPlayer") }
     }
+    /** True once [tag] is where it was the last time this was asked. */
+    private fun rests(tag: String): Boolean = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.let { now -> (now == seen).also { seen = now } }
+    private var seen: androidx.compose.ui.geometry.Rect? = null
     private fun buttons() = rule.onAllNodesWithTag("downloadPlaying").fetchSemanticsNodes().size
     private fun plays(id: String) = app.watch.playing.value.let { it?.id == id && it.playing && it.positionMs > 500 }
 
@@ -151,10 +154,17 @@ class WatchTest {
     @Test fun theButtonDownloadsWhatPlaysAndCanBeTurnedOff() {
         visit(Site.YOUTUBE, LONG)
         until("video plays with sound") { plays(LONG) }
-        until("button") { buttons() == 1 }
-        // Still for the video when the app's own pages are in front.
+        rule.waitForIdle()
+        assertEquals("the small video has none", 0, buttons())
+        rule.onNodeWithTag("miniPlayer").performClick()
+        until("large, with its own Download") { shows("Download") && !tagged("miniPlayer") }
+        rule.waitForIdle()
+        assertEquals("not two of them", 0, buttons())
+        // For the video when the app's own pages are in front.
+        back()
         back()
         until("own pages") { app.watch.open == null }
+        until("button") { buttons() == 1 }
         rule.onNodeWithTag("downloadPlaying").performClick()
         until("its link") { link == "https://www.youtube.com/watch?v=$LONG" }
         settings = settings.copy(floatingDownload = false)
@@ -190,33 +200,82 @@ class WatchTest {
 
     private fun top(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
 
+    @Test fun theSmallVideoGoesToAnyCorner() {
+        watchLong()
+        back()
+        until("small, at the lower right") { tagged("miniPlayer") && rests("miniPlayer") }
+        val root = rule.onRoot().fetchSemanticsNode().boundsInRoot
+        fun place() = rule.onNodeWithTag("miniPlayer").fetchSemanticsNode().boundsInRoot
+        assertTrue("starts at the lower right", place().center.x > root.center.x && place().center.y > root.center.y)
+        val from = place().center
+        rule.onRoot().performTouchInput { down(from); repeat(30) { moveBy(Offset((root.width * 0.2f - from.x) / 30, (root.height * 0.2f - from.y) / 30), 16) }; repeat(6) { moveBy(Offset.Zero, 30) }; up() }
+        until("rests at the upper left") { place().let { it.left < 60f && it.center.y < root.height / 3 } && rests("miniPlayer") }
+        rule.onNodeWithTag("miniPlayer").performClick()
+        until("large") { tagged("picture") && !tagged("miniPlayer") }
+        back()
+        until("small at the lower right again") { tagged("miniPlayer") && rests("miniPlayer") && place().center.x > root.center.x && place().center.y > root.center.y }
+    }
+
+    @Test fun aSkipShowsItsSecondsOnTheBar() {
+        watchLong()
+        rule.onNodeWithTag("picture").performTouchInput { doubleClick(Offset(width * 0.85f, height / 2f)) }
+        until("the seconds") { rule.onAllNodesWithText("+10").fetchSemanticsNodes().isNotEmpty() }
+        until("and gone again") { rule.onAllNodesWithText("+10").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun theDescriptionOpensUnderTheVideo() {
+        watchLong()
+        until("the page knows more") { rule.onAllNodesWithText("more").fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodesWithText("more")[0].performClick()
+        until("description") { tagged("description") }
+        rule.waitForIdle()
+        assertTrue("the video stays in sight", top("under") >= rule.onNodeWithTag("picture").fetchSemanticsNode().boundsInRoot.bottom - 2)
+        back()
+        until("only the description closes") { !tagged("description") }
+        assertTrue("still large", tagged("picture") && !tagged("miniPlayer"))
+        rule.onAllNodesWithText("more")[0].performClick()
+        until("open again") { tagged("description") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("description").performTouchInput { swipeDown(height * 0.1f, height * 0.9f, 150) }
+        until("pulled away") { !tagged("description") }
+    }
+
     @Test fun thePlayersStayUnderTheFinger() {
         watchLong()
         back()
-        until("small") { tagged("miniPlayer") && buttons() == 1 }
+        until("small") { tagged("miniPlayer") && rests("miniPlayer") && top("miniPlayer") > 1200 }
         val from = rule.onNodeWithTag("miniPlayer").fetchSemanticsNode().boundsInRoot.center
         val video = top("miniPlayer")
         rule.onRoot().performTouchInput { down(from); repeat(20) { moveBy(Offset(0f, -30f)) } }
         rule.waitForIdle()
         assertEquals("the video goes up with it", video - 600, top("miniPlayer"), 90f)
-        until("the button is out of the way") { buttons() == 0 }
         rule.onRoot().performTouchInput { up() }
-        until("and is back") { buttons() == 1 }
+        until("and is back in a corner") { rests("miniPlayer") }
+        // Down as far as it goes, and the finger still on it.
+        rule.onNodeWithTag("miniPlayer").performClick()
+        until("large") { tagged("picture") && !tagged("miniPlayer") }
+        rule.onRoot().performTouchInput { down(Offset(width / 2f, height * 0.15f)); repeat(20) { moveBy(Offset(0f, height * 0.04f)) } }
+        rule.waitForIdle()
+        assertEquals("never a button over the video", 0, buttons())
+        rule.onRoot().performTouchInput { up() }
+        until("small again") { tagged("miniPlayer") && rests("miniPlayer") }
 
         visit(Site.MUSIC, SONG)
         until("song plays") { plays(SONG) }
+        until("the small song has the button") { buttons() == 1 }
         rule.onNodeWithTag("songMini").performClick()
         until("large") { top("songPage") == 0f }
+        until("the large one has its own Download") { buttons() == 0 && rule.onAllNodesWithText("Download").fetchSemanticsNodes().size == 1 }
         rule.onRoot().performTouchInput { down(Offset(width / 2f, height * 0.3f)); repeat(20) { moveBy(Offset(0f, 30f)) } }
         rule.waitForIdle()
         assertEquals("the song goes down with it", 600f, top("songPage"), 90f)
-        until("out of the way again") { buttons() == 0 }
+        assertEquals("out of the way", 0, buttons())
         rule.onRoot().performTouchInput { up() }
         until("back again") { buttons() == 1 }
     }
 
     @Test fun theButtonMovesOnlyWhenHeld() {
-        visit(Site.YOUTUBE, LONG)
+        visit(Site.MUSIC, SONG)
         until("button") { buttons() == 1 }
         val button = rule.onNodeWithTag("downloadPlaying")
         fun top() = button.fetchSemanticsNode().positionInRoot.y
@@ -264,7 +323,7 @@ class WatchTest {
         rule.waitForIdle()
         // Over YouTube's lists, too.
         test.runOnMainSync { app.watch.show(Site.YOUTUBE) }
-        until("suggestions") { rule.onAllNodesWithText("Subscriptions").fetchSemanticsNodes().isNotEmpty() }
+        until("suggestions") { rule.onAllNodesWithText("Subs").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("songMini").assertIsDisplayed()
         assertTrue("still plays", app.watch.playing.value.let { it?.id == SONG && it.playing })
     }
@@ -338,6 +397,20 @@ class WatchTest {
         until("video plays") { plays(LONG) }
         test.runOnMainSync { app.watch.stop() }
         until("closed") { app.deck.queue == null && !tagged("miniPlayer") }
+    }
+
+    /** A notification that is ready only after the stop brings the service back. It must show itself before it goes, or Android ends the app. */
+    @Test fun aServiceThatComesBackTooLateDoesNotEndTheApp() {
+        repeat(5) {
+            test.runOnMainSync {
+                val late = android.content.Intent(test.targetContext, WatchService::class.java).putExtra("androidx.media3.session.intent.uid", "from the one before")
+                androidx.core.content.ContextCompat.startForegroundService(test.targetContext, late)
+            }
+            Thread.sleep(1_000)
+        }
+        @Suppress("DEPRECATION")
+        val left = test.targetContext.getSystemService(android.app.ActivityManager::class.java).getRunningServices(50).filter { it.service.className.endsWith("WatchService") }
+        assertTrue("and it doesn't stay", left.isEmpty())
     }
 
     @Test fun aMixPlaysAndRepeatAllKeepsTheListAsItIs() {

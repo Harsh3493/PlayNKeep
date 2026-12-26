@@ -1,5 +1,9 @@
 package app.tubenest.ui.player
 
+import androidx.compose.material.icons.rounded.CloseFullscreen
+import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.draw.rotate
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -144,7 +148,7 @@ fun Controls(watch: Watch, deck: Deck, state: FrameState, now: Playing?, onMenu:
         },
     ) {
         AnimatedVisibility(over, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
-            Box(Modifier.fillMaxSize().background(Color(0x80000000))) {
+            Box(Modifier.fillMaxSize().background(Color(0x66000000))) {
                 val edge = if (state.full) 12.dp else 0.dp
                 if (seeking == null) {
                     Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = edge), verticalAlignment = Alignment.CenterVertically) {
@@ -153,7 +157,6 @@ fun Controls(watch: Watch, deck: Deck, state: FrameState, now: Playing?, onMenu:
                             Text(deck.queue?.item?.title ?: now?.title.orEmpty(), color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             Text(deck.queue?.item?.by.orEmpty(), color = Color(0xFFCCCCCC), style = MaterialTheme.typography.bodySmall, maxLines = 1)
                         } else Spacer(Modifier.weight(1f))
-                        AutoplaySwitch(deck.autoplay) { deck.autoplay = it; touched++ }
                         if (now?.captions?.isNotEmpty() == true) {
                             var on by remember { mutableStateOf<String?>(null) }
                             Tool(if (on != null) Icons.Rounded.ClosedCaption else Icons.Outlined.ClosedCaption, if (on != null) "Captions on" else "Captions off") {
@@ -165,7 +168,8 @@ fun Controls(watch: Watch, deck: Deck, state: FrameState, now: Playing?, onMenu:
                         Tool(Icons.Outlined.Settings, "Settings", onClick = onMenu)
                     }
                     Row(Modifier.align(Alignment.Center), Arrangement.spacedBy(if (state.full) 56.dp else 36.dp), Alignment.CenterVertically) {
-                        Round(Icons.Rounded.SkipPrevious, "Previous", 44.dp, (deck.queue?.at ?: 0) > 0) { touched++; watch.previous() }
+                        val many = (deck.queue?.items?.size ?: 0) > 1
+                        if (many) Round(Icons.Rounded.SkipPrevious, "Previous", 44.dp, (deck.queue?.at ?: 0) > 0) { touched++; watch.previous() }
                         Box(Modifier.size(60.dp), Alignment.Center) {
                             if (now?.waiting == true || now == null) CircularProgressIndicator(Modifier.size(48.dp), Color.White, strokeWidth = 3.dp)
                             else Round(if (ended) Icons.Rounded.Replay else if (now.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (ended) "Play again" else if (now.playing) "Pause" else "Play", 60.dp) {
@@ -173,7 +177,7 @@ fun Controls(watch: Watch, deck: Deck, state: FrameState, now: Playing?, onMenu:
                                 if (ended) { watch.seek(0); watch.play() } else watch.toggle()
                             }
                         }
-                        Round(Icons.Rounded.SkipNext, "Next", 44.dp, deck.upNext != null) { touched++; watch.next() }
+                        if (many) Round(Icons.Rounded.SkipNext, "Next", 44.dp, deck.upNext != null) { touched++; watch.next() }
                     }
                 }
                 Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = edge + 12.dp, end = edge + 4.dp, bottom = if (state.full) 34.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -183,7 +187,7 @@ fun Controls(watch: Watch, deck: Deck, state: FrameState, now: Playing?, onMenu:
                         Modifier.clip(CircleShape).background(Shade).padding(horizontal = 10.dp, vertical = 5.dp), Color.White, style = MaterialTheme.typography.labelMedium,
                     )
                     Spacer(Modifier.weight(1f))
-                    if (seeking == null) Round(if (state.full) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, if (state.full) "Leave full screen" else "Full screen", 34.dp) { state.full = !state.full }
+                    if (seeking == null) Round(if (state.full) Icons.Rounded.CloseFullscreen else Icons.Rounded.OpenInFull, if (state.full) "Leave full screen" else "Full screen", 32.dp, turn = 90f) { state.full = !state.full }
                 }
             }
         }
@@ -201,7 +205,6 @@ fun Controls(watch: Watch, deck: Deck, state: FrameState, now: Playing?, onMenu:
         }
         if (!over && next == null && (now == null || now.waiting)) CircularProgressIndicator(Modifier.align(Alignment.Center).size(48.dp), Color.White, strokeWidth = 3.dp)
         if (now?.error?.isNotEmpty() == true) Text(now.error, Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 32.dp, vertical = 56.dp), Color.White, style = MaterialTheme.typography.bodyMedium)
-        if (skipped != 0) Skipped(skipped, Modifier.align(if (skipped < 0) Alignment.CenterStart else Alignment.CenterEnd))
         if (fast) Row(Modifier.align(Alignment.TopCenter).padding(top = 14.dp).clip(CircleShape).background(Color(0x99000000)).padding(horizontal = 14.dp, vertical = 6.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
             Text("2x", color = Color.White, style = MaterialTheme.typography.labelLarge)
             Icon(Icons.Rounded.FastForward, null, Modifier.size(18.dp), Color.White)
@@ -211,6 +214,15 @@ fun Controls(watch: Watch, deck: Deck, state: FrameState, now: Playing?, onMenu:
             now.positionMs.toFloat() / now.durationMs, now.bufferedMs.toFloat() / now.durationMs, over, seeking, { seeking = it }, now.durationMs,
             { watch.seek((it * now.durationMs).toLong()); touched++ },
             Modifier.align(Alignment.BottomCenter).padding(horizontal = if (state.full) 20.dp else 0.dp).padding(bottom = if (state.full) 12.dp else 0.dp),
+            if (over || skipped != 0) Red else Color(0xFFE0E0E0),
+        )
+        // The seconds, on the bar at the place they lead to.
+        if (skipped != 0 && now != null && now.durationMs > 0) Text(
+            if (skipped > 0) "+$skipped" else "$skipped",
+            Modifier.align(Alignment.BottomStart).padding(bottom = if (state.full) 12.dp else 2.dp).layout { m, limits ->
+                val label = m.measure(limits.copy(minWidth = 0))
+                layout(limits.maxWidth, label.height) { label.place((limits.maxWidth * now.positionMs / now.durationMs - label.width / 2).toInt().coerceIn(0, limits.maxWidth - label.width), 0) }
+            }.background(Red, CircleShape).padding(horizontal = 10.dp, vertical = 2.dp), Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
         )
     }
 }
@@ -219,33 +231,9 @@ fun Controls(watch: Watch, deck: Deck, state: FrameState, now: Playing?, onMenu:
 private fun Tool(icon: ImageVector, label: String, size: Dp = 24.dp, onClick: () -> Unit) = Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick), Alignment.Center) { Icon(icon, label, Modifier.size(size), Color.White) }
 
 @Composable
-private fun Round(icon: ImageVector, label: String, size: Dp, enabled: Boolean = true, onClick: () -> Unit) = Box(
+private fun Round(icon: ImageVector, label: String, size: Dp, enabled: Boolean = true, turn: Float = 0f, onClick: () -> Unit) = Box(
     Modifier.size(maxOf(size, 48.dp)).clip(CircleShape).clickable(enabled, role = Role.Button, onClick = onClick), Alignment.Center,
-) { Box(Modifier.size(size).background(Shade, CircleShape), Alignment.Center) { Icon(icon, label, Modifier.size(size * 0.62f), Color.White.copy(alpha = if (enabled) 1f else 0.35f)) } }
-
-/** YouTube's own small switch with a play or pause sign on its knob. */
-@Composable
-private fun AutoplaySwitch(on: Boolean, onChange: (Boolean) -> Unit) = Box(
-    Modifier.size(56.dp, 48.dp).clip(CircleShape).clickable(role = Role.Switch) { onChange(!on) }.semantics { contentDescription = "Autoplay"; stateDescription = if (on) "On" else "Off" }, Alignment.Center,
-) {
-    Box(Modifier.size(34.dp, 14.dp).background(Color(0x99FFFFFF), CircleShape))
-    Box(Modifier.offset(x = if (on) 9.dp else (-9).dp).size(20.dp).background(if (on) Color.White else Color(0xFF606060), CircleShape), Alignment.Center) {
-        Icon(if (on) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, null, Modifier.size(14.dp), if (on) Color.Black else Color.White)
-    }
-}
-
-/** The half-round flash that counts the seconds. */
-@Composable
-private fun Skipped(seconds: Int, modifier: Modifier) {
-    val back = seconds < 0
-    Box(
-        modifier.fillMaxHeight().width(150.dp).clip(GenericShape { s, _ ->
-            val r = Size(s.width * 2, s.height * 1.6f)
-            addOval(androidx.compose.ui.geometry.Rect(Offset(if (back) -s.width else 0f, -s.height * 0.3f), r))
-        }).background(Color(0x33FFFFFF)),
-        Alignment.Center,
-    ) { Text((if (back) "◀◀\n" else "▶▶\n") + "${kotlin.math.abs(seconds)} seconds", color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium) }
-}
+) { Icon(icon, label, Modifier.size(size * 0.8f).rotate(turn), Color.White.copy(alpha = if (enabled) 1f else 0.35f)) }
 
 /** Reaches a little above and below the line, so that it's easy to catch. */
 @Composable

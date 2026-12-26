@@ -1,5 +1,7 @@
 package app.tubenest.ui.tube
 
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -100,7 +102,7 @@ class FeedState(private val scope: CoroutineScope, private val first: suspend ()
 }
 
 /** What can be done with an entry anywhere in the lists. */
-class Actions(val open: (Item) -> Unit, val channel: (Item) -> Unit, val menu: (Item) -> Unit)
+class Actions(val open: (Item) -> Unit, val channel: (Item) -> Unit, val menu: (Item) -> Unit, val save: ((Item) -> Unit)? = null)
 
 @Composable
 fun LoadMore(list: LazyListState, feed: FeedState) = LaunchedEffect(list, feed) {
@@ -108,14 +110,14 @@ fun LoadMore(list: LazyListState, feed: FeedState) = LaunchedEffect(list, feed) 
 }
 
 /** All shelves of a feed. [wide] shows videos in large, otherwise in rows. */
-fun LazyListScope.shelves(feed: Feed, actions: Actions, wide: Boolean, shorts: Boolean) {
+fun LazyListScope.shelves(feed: Feed, actions: Actions, wide: Boolean, shorts: Boolean, cards: Boolean = false) {
     feed.shelves.forEachIndexed { n, shelf ->
         val items = shelf.items.filter { shorts || it.what != What.SHORT }.distinctBy { it.what to it.id }
         if (items.isEmpty()) return@forEachIndexed
         if (shelf.title.isNotEmpty()) item("t$n", "title") { Text(shelf.title, Modifier.padding(12.dp, 18.dp, 12.dp, 8.dp), style = MaterialTheme.typography.titleLarge) }
         if (shelf.layout == Layout.ROW) item("r$n", "row") {
             LazyRow(Modifier.padding(bottom = 16.dp), contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(items, { "${it.what} ${it.id}" }) { ShortCard(it, actions) } }
-        } else items(items, { "$n ${it.what} ${it.id}" }, { if (it.what == What.VIDEO && wide) "large" else it.what }) { Entry(it, actions, wide) }
+        } else items(items, { "$n ${it.what} ${it.id}" }, { if (it.what == What.VIDEO && wide) "large" else it.what }) { if (cards && it.what == What.VIDEO) HomeCard(it, actions) else Entry(it, actions, wide) }
     }
     if (feed.next != null) item("more", "more") { Box(Modifier.fillMaxWidth().padding(20.dp), Alignment.Center) { CircularProgressIndicator(Modifier.size(28.dp), MaterialTheme.colorScheme.onSurfaceVariant, strokeWidth = 3.dp) } }
 }
@@ -163,6 +165,23 @@ fun VideoCard(item: Item, actions: Actions) = Column(Modifier.fillMaxWidth().com
             Text(item.line(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
         }
         More { actions.menu(item) }
+    }
+}
+
+/** Home's own kind: a card with the title right under the picture. */
+@Composable
+private fun HomeCard(item: Item, actions: Actions) = Column(
+    Modifier.fillMaxWidth().padding(bottom = 20.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)).combinedClickable(onLongClick = { actions.menu(item) }) { actions.open(item) }.testTag("video"),
+) {
+    Still(item, Modifier.fillMaxWidth(), 0.dp)
+    Text(item.title, Modifier.padding(16.dp, 12.dp, 16.dp, 8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium))
+    Row(Modifier.padding(start = 16.dp, end = 4.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Avatar(item.avatar, item.by, 36.dp, Modifier.clickable(item.byId != null) { actions.channel(item) })
+        Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+            listOf(item.by, item.info).filter { it.isNotEmpty() }.forEach { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall) }
+        }
+        actions.save?.let { save -> Press(Icons.Outlined.BookmarkBorder, "Save") { save(item) } }
+        Press(Icons.Rounded.MoreHoriz, "More") { actions.menu(item) }
     }
 }
 

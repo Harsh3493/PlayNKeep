@@ -138,7 +138,7 @@ private fun SettingsList(s: AppSettings, onGuide: (() -> Unit)?, bottom: Padding
         Heading("YouTube and YouTube Music")
         Group {
             Entry(
-                "Floating download button", "Shown while something plays. Hold it to move it.", Icons.Rounded.Download,
+                "Floating download button", "Shown while music plays small, and on TubeNest's own pages. Hold it to move it.", Icons.Rounded.Download,
                 Modifier.toggleable(s.floatingDownload, null, if (s.glass) null else ripple(), role = Role.Switch) { scope.launch { app.settings.setFloatingDownload(it) } },
             ) { Toggle(s.floatingDownload, { scope.launch { app.settings.setFloatingDownload(it) } }) }
             Line()
@@ -316,7 +316,7 @@ private fun <T> Pick(title: String, body: String, icon: ImageVector, options: Li
 private class Topic(val icon: ImageVector, val title: String, val body: String)
 
 private val topics = listOf(
-    Topic(Icons.Rounded.SmartDisplay, "YouTube and Music in TubeNest", "Tap YouTube or YouTube Music on Home. No account is needed. Play something, then tap the floating Download button to save it. Hold the button and move it if it is in the way, or turn it off in Settings.\n\nThe sound goes on when you leave, open another app or lock the phone. Stop it with the cross in the bar at the bottom of TubeNest."),
+    Topic(Icons.Rounded.SmartDisplay, "YouTube and Music in TubeNest", "Tap YouTube or YouTube Music on Home. No account is needed. Play something, then tap Download under the video, or above the time bar of a song. While music plays small, a floating Download button does the same. Hold it and move it if it is in the way, or turn it off in Settings.\n\nThe sound goes on when you leave, open another app or lock the phone. Stop it with the cross in the bar at the bottom of TubeNest."),
     Topic(Icons.Rounded.Swipe, "Moving around in the player", "Swipe the video down to make it small and keep searching. Tap it to make it large again, or swipe it away to close it. Swipe up, or turn the phone, for the full screen.\n\nDouble tap the left or right side to skip 10 seconds. Hold a finger on the video for double speed. The gear on the video has quality, speed, captions and a sleep timer.\n\nIn YouTube Music, swipe the cover sideways for the next song and up for what comes next."),
     Topic(Icons.Rounded.Subscriptions, "Subscriptions, likes and playlists", "Subscribe, Like and Save work without an account and stay on this phone. Find them under You in YouTube and under Library in YouTube Music. Home suggests videos from what was watched here. Comments can be read, not written."),
     Topic(Icons.Rounded.Block, "If ads come back", "YouTube changes often. In Settings, tap Update next to Ad rules, then close and open the video again. If that doesn't help, a newer TubeNest is needed."),
