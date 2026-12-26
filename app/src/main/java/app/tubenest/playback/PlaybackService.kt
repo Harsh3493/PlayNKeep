@@ -8,7 +8,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import android.app.PendingIntent
 import android.content.Intent
 import android.net.Uri
+import android.view.KeyEvent
 import androidx.annotation.OptIn
+import androidx.core.content.IntentCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -74,6 +76,25 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private inner class Library : MediaLibrarySession.Callback {
+        /** While a YouTube page plays, Android may still send headset buttons here, because its session belongs to the same app. */
+        override fun onMediaButtonEvent(session: MediaSession, controllerInfo: MediaSession.ControllerInfo, intent: Intent): Boolean {
+            val watch = App.of(this@PlaybackService).watch
+            val page = watch.playing.value ?: return false
+            if (session.player.isPlaying || !page.playing && session.player.mediaItemCount > 0) return false
+            val key = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java) ?: return false
+            val act: () -> Unit = when (key.keyCode) {
+                KeyEvent.KEYCODE_MEDIA_PLAY -> watch::play
+                KeyEvent.KEYCODE_MEDIA_PAUSE -> watch::pause
+                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> watch::toggle
+                KeyEvent.KEYCODE_MEDIA_NEXT -> watch::next
+                KeyEvent.KEYCODE_MEDIA_PREVIOUS -> watch::previous
+                KeyEvent.KEYCODE_MEDIA_STOP -> watch::stop
+                else -> return false
+            }
+            if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) act()
+            return true
+        }
+
         /** Must be answered on the spot: for Android Auto the main thread waits for this result. */
         override fun onGetLibraryRoot(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?): ListenableFuture<LibraryResult<MediaItem>> =
             Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT, "TubeNest"), params))

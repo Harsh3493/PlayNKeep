@@ -1,11 +1,14 @@
 package app.tubenest.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -13,15 +16,23 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tubenest.data.AppSettings
 import app.tubenest.playback.PlayerState
 import app.tubenest.watch.Watch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /** The app's own pages, with YouTube over or under them. */
 @Composable
 fun Main(watch: Watch, s: AppSettings, player: PlayerState, onLink: (String) -> Unit) {
     val site = watch.open
     var place by rememberSaveable { mutableStateOf(Place()) }
+    val activity = LocalActivity.current
+    val plays by remember { watch.playing.map { it != null }.distinctUntilChanged() }.collectAsStateWithLifecycle(false)
+    // Before Android 12, Back on Home ends the screen. A page without a window stops playing, so the app only goes to the background.
+    // Comes before the pages, whose own Back goes first.
+    BackHandler(plays) { activity?.moveTaskToBack(true) }
     LaunchedEffect(s.hideShorts) { watch.hideShorts = s.hideShorts }
     Box(Modifier.fillMaxSize()) {
         // Untouched while YouTube is over it, so everything is where it was afterwards.

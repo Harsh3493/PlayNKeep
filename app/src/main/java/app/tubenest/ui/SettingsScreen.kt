@@ -136,7 +136,7 @@ private fun SettingsList(s: AppSettings, onGuide: (() -> Unit)?, bottom: Padding
         Heading("YouTube and YouTube Music")
         Group {
             Entry(
-                "Floating download button", "Shown while something plays", Icons.Rounded.Download,
+                "Floating download button", "Shown while something plays. Hold it to move it.", Icons.Rounded.Download,
                 Modifier.toggleable(s.floatingDownload, null, if (s.glass) null else ripple(), role = Role.Switch) { scope.launch { app.settings.setFloatingDownload(it) } },
             ) { Toggle(s.floatingDownload, { scope.launch { app.settings.setFloatingDownload(it) } }) }
             Line()
@@ -314,7 +314,7 @@ private fun <T> Pick(title: String, body: String, icon: ImageVector, options: Li
 private class Topic(val icon: ImageVector, val title: String, val body: String)
 
 private val topics = listOf(
-    Topic(Icons.Rounded.SmartDisplay, "YouTube and Music in TubeNest", "Tap YouTube or YouTube Music on Home. No account is needed. Play something, then tap the floating Download button to save it. Drag the button if it is in the way, or turn it off in Settings.\n\nThe sound goes on when you close the page, open another app or lock the phone. Stop it with the cross in the bar at the bottom of TubeNest."),
+    Topic(Icons.Rounded.SmartDisplay, "YouTube and Music in TubeNest", "Tap YouTube or YouTube Music on Home. No account is needed. Play something, then tap the floating Download button to save it. Hold the button and move it if it is in the way, or turn it off in Settings.\n\nThe sound goes on when you close the page, open another app or lock the phone. Stop it with the cross in the bar at the bottom of TubeNest."),
     Topic(Icons.Rounded.Block, "If ads come back", "YouTube changes often. In Settings, tap Update next to Ad rules, then close and open the video again. If that doesn't help, a newer TubeNest is needed."),
     Topic(Icons.Rounded.Share, "Download from the YouTube app", "Open a video in YouTube, tap Share and pick TubeNest. If you don't see it, tap More at the end of the row. The quality list opens over YouTube, and you can keep watching after you tap Download."),
     Topic(Icons.Rounded.TouchApp, "Download with a link", "Copy a video's link, open TubeNest and tap Paste link. Normal videos and Shorts both work."),
