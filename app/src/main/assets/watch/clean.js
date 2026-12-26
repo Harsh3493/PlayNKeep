@@ -95,7 +95,7 @@ for (const root of Object.keys(roots)) {
 const HIDE = [
   'ytm-ad-slot-renderer', 'ad-slot-renderer', 'ytm-promoted-video-renderer', 'ytm-promoted-sparkles-web-renderer', 'ytm-promoted-sparkles-text-search-renderer', 'ytm-companion-ad-renderer', 'ytm-companion-slot',
   'ytm-statement-banner-renderer', 'ytm-rich-item-renderer:has(ad-slot-renderer)', 'ytm-item-section-renderer:has(> lazy-list > ad-slot-renderer)', 'ytm-mealbar-promo-renderer', 'ytmusic-mealbar-promo-renderer', 'ytmusic-statement-banner-renderer',
-  '.ytp-ad-module', '.ytp-suggested-action', '.ytp-paid-content-overlay', '.upsell-dialog-lightbox', 'ytm-app-promo-renderer', '.mobile-topbar-header-content ytm-button-renderer[button-renderer="open-app"]',
+  '.ytp-ad-module', '.ytp-suggested-action', '.ytp-paid-content-overlay', '.upsell-dialog-lightbox', 'ytm-app-promo-renderer', 'ytm-button-renderer:has(> a[href^="intent:"])', 'a[href^="intent:"]',
 ];
 const SHORTS = [
   'ytm-pivot-bar-item-renderer:has(.pivot-shorts)', 'ytm-rich-section-renderer:has(ytm-shorts-lockup-view-model)', 'grid-shelf-view-model:has(ytm-shorts-lockup-view-model)', 'ytm-reel-shelf-renderer', 'ytm-shorts-lockup-view-model',

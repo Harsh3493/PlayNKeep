@@ -6,6 +6,9 @@ import android.content.Intent
 import android.content.MutableContextWrapper
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
@@ -44,6 +47,11 @@ class Watch(private val app: Context, private val rules: RuleStore) {
         var canGoBack by mutableStateOf(false)
         internal val scripts = ArrayList<ScriptHandler>()
         internal var playing: Playing? = null
+        /** Kept going until then. Between two videos nothing plays for a moment, and a page that is put to sleep never starts the next. */
+        internal var awakeUntil = 0L
+        /** Not 0 while it says that nothing plays, but may only be between two videos. */
+        internal var gone = 0
+        internal val awake get() = playing?.playing == true || SystemClock.elapsedRealtime() < awakeUntil
     }
 
     enum class Trouble { NO_WEBVIEW, OLD_WEBVIEW }
@@ -63,7 +71,12 @@ class Watch(private val app: Context, private val rules: RuleStore) {
     private val now = MutableStateFlow<Playing?>(null)
     val playing: StateFlow<Playing?> = now
 
+    /** Whether a page has to be kept going although it may not be seen. */
+    val awake get() = pages.values.any { it.awake }
+
     private var box: WatchBox? = null
+    private var gaps = 0
+    private val later = Handler(Looper.getMainLooper())
 
     var hideShorts = true
         set(value) {
@@ -96,15 +109,16 @@ class Watch(private val app: Context, private val rules: RuleStore) {
 
     fun retry(page: Page) { page.failed = false; page.web.loadUrl(page.web.url ?: page.site.home) }
 
-    fun play() { now.value?.let { box?.wake(); it.page?.run("play()") } }
+    fun play() = now.value?.page.wakeAnd("play()")
     fun pause() { now.value?.page?.run("pause()") }
     fun toggle() { if (now.value?.playing == true) pause() else play() }
-    fun next() { now.value?.page?.run("next()") }
-    fun previous() { now.value?.page?.run("previous()") }
+    fun next() = now.value?.page.wakeAnd("next()")
+    fun previous() = now.value?.page.wakeAnd("previous()")
     fun seek(ms: Long) { now.value?.page?.run("seek(${ms / 1000.0})") }
     fun stop() {
-        pages.values.forEach { it.run("stop()"); it.playing = null }
+        pages.values.forEach { it.run("stop()"); it.playing = null; it.awakeUntil = 0 }
         settle()
+        arrange()
     }
 
     /** New ad rules count from the next page that loads. */
@@ -119,6 +133,14 @@ class Watch(private val app: Context, private val rules: RuleStore) {
         settle()
         CookieManager.getInstance().run { removeAllCookies(null); flush() }
         WebStorage.getInstance().deleteAllData()
+    }
+
+    private fun Page?.wakeAnd(call: String) {
+        if (this == null) return
+        awakeUntil = SystemClock.elapsedRealtime() + BETWEEN_MS
+        arrange()
+        later.postDelayed(::arrange, BETWEEN_MS + 100)
+        run(call)
     }
 
     private val Playing.page get() = pages[site]
@@ -171,7 +193,19 @@ class Watch(private val app: Context, private val rules: RuleStore) {
         val p = Playing.parse(page.site, json)
         // One at a time.
         if (p?.playing == true && page.playing?.playing != true) pages.values.forEach { if (it !== page && it.playing?.playing == true) it.run("pause()") }
+        val before = page.playing
+        if (before?.playing == true && p?.playing != true) {
+            page.awakeUntil = SystemClock.elapsedRealtime() + BETWEEN_MS
+            later.postDelayed(::arrange, BETWEEN_MS + 100)
+        }
         page.playing = p
+        if (p == null && before != null && page.awake) {
+            // Most likely the next video is loading. The controls stay meanwhile, and with them Android's permission to go on in the background.
+            page.playing = before.copy(playing = false)
+            page.gone = ++gaps
+            val gap = gaps
+            later.postDelayed({ if (page.gone == gap) { page.gone = 0; page.playing = null; page.awakeUntil = 0; settle(); arrange() } }, if (open == page.site) 3_000 else BETWEEN_MS)
+        } else if (p != null) page.gone = 0
         settle()
     }
 
@@ -192,16 +226,20 @@ class Watch(private val app: Context, private val rules: RuleStore) {
      * notices, throws away what it has loaded and stalls for 15-20 seconds.
      */
     private fun arrange() {
-        pages.values.forEach { p -> p.web.visibility = if (p.site == open || p.playing?.playing == true) View.VISIBLE else View.GONE }
+        pages.values.forEach { p ->
+            p.web.visibility = if (p.site == open || p.awake) View.VISIBLE else View.GONE
+            // Screen readers and the keyboard only reach the one in front.
+            p.web.importantForAccessibility = if (p.site == open) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            if (p.site != open) p.web.clearFocus()
+        }
         pages[open]?.web?.bringToFront()
-        box?.importantForAccessibility = if (open == null) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        box?.sync()
         box?.descendantFocusability = if (open == null) ViewGroup.FOCUS_BLOCK_DESCENDANTS else ViewGroup.FOCUS_AFTER_DESCENDANTS
-        if (open == null) pages.values.forEach { it.web.clearFocus() }
     }
 
     /** The view that holds the pages on this activity's screen. */
     fun attach(context: Context): WatchBox {
-        val new = WatchBox(context) { now.value?.playing == true }
+        val new = WatchBox(context) { awake }
         pages.values.forEach { p ->
             (p.web.parent as? ViewGroup)?.removeView(p.web)
             (p.web.context as MutableContextWrapper).baseContext = context
@@ -289,6 +327,7 @@ class Watch(private val app: Context, private val rules: RuleStore) {
 
     private companion object {
         const val TAG = "Watch"
+        const val BETWEEN_MS = 25_000L
         val AD_SERVERS = listOf("doubleclick.net", "googlesyndication.com", "googleadservices.com")
     }
 }
@@ -296,15 +335,18 @@ class Watch(private val app: Context, private val rules: RuleStore) {
 /** A video stops as soon as its window is hidden, by the lock screen or another app. While something [plays], the pages aren't told. */
 @SuppressLint("ViewConstructor")
 class WatchBox(context: Context, private val plays: () -> Boolean) : FrameLayout(context) {
+    private var real = VISIBLE
     private var told = VISIBLE
 
     override fun dispatchWindowVisibilityChanged(visibility: Int) {
+        real = visibility
         told = if (plays()) VISIBLE else visibility
         super.dispatchWindowVisibilityChanged(told)
     }
 
-    /** Before playing on from the lock screen, after a pause there. */
-    fun wake() {
-        if (told != VISIBLE) { told = VISIBLE; super.dispatchWindowVisibilityChanged(VISIBLE) }
+    /** After something started or stopped while the window was hidden. */
+    fun sync() {
+        val tell = if (plays()) VISIBLE else real
+        if (tell != told) { told = tell; super.dispatchWindowVisibilityChanged(tell) }
     }
 }

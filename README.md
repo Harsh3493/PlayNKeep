@@ -2,6 +2,8 @@
 
 Saves YouTube videos (4K to 144p, with or without sound) and MP3s to `Download/TubeNest/Video` and `Download/TubeNest/Audio`. For personal use, installed by APK.
 
+YouTube and YouTube Music also open inside the app, without ads and without an account. Whatever plays there can be saved with the floating Download button. Blocking ads is against YouTube's terms, so keep this off the Play Store.
+
 ## Install
 Ready-made files are in `dist/`:
 - `TubeNest-phone.apk`: any recent phone or tablet
@@ -19,14 +21,15 @@ In Android Studio, open this folder. Release builds are signed with the key in `
 - all three into `dist/`: `tools/release.sh`
 
 Keep a private copy of `keystore/`. Updates signed with another key won't install over the app. Versions up to 1.15 were signed with this Mac's debug key; the files in `dist/` install over those too (Android 13 and newer switch to the new key).
-Debug builds have another key, so they can't be installed over a release build.
+Debug builds are an app of their own (`app.tubenest.debug`), beside the real one.
 
-`./gradlew :app:connectedDebugAndroidTest` checks the Android Auto library on a device. It uninstalls the app from that device afterwards, so run it on an emulator.
+`ANDROID_SERIAL=emulator-5554 ./gradlew :app:connectedDebugAndroidTest` runs the tests on an emulator. Without the first part they run on every connected device.
 
 ## Where things are
 - `core/`: links, file names, format choice, progress. Plain Kotlin, unit tested.
 - `download/`: yt-dlp engine, queue, notification service, saving files
 - `playback/`: player, Android Auto library
+- `watch/`: YouTube and YouTube Music inside the app, ad rules, lock screen controls. Its page scripts are in `assets/watch/`
 - `ui/`: screens
 - `docs/design.md`: decisions and what was left out
 

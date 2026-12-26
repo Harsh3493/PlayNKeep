@@ -19,29 +19,12 @@ import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.widget.Toast
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.zIndex
-import app.tubenest.data.AppSettings
-import app.tubenest.playback.PlayerState
 import app.tubenest.playback.play
-import app.tubenest.ui.DownloadButton
-import app.tubenest.ui.LocalWindowShape
-import app.tubenest.ui.Place
-import app.tubenest.ui.Screen
-import app.tubenest.ui.WatchPage
-import app.tubenest.ui.roomBelow
-import app.tubenest.ui.wash
 import app.tubenest.playback.rememberPlayerState
 import app.tubenest.ui.Adaptive
 import app.tubenest.ui.DownloadSheet
 import app.tubenest.ui.Intro
-import app.tubenest.ui.Shell
+import app.tubenest.ui.Main
 import app.tubenest.ui.TubeNestTheme
 import app.tubenest.ui.useFastestRefreshRate
 import android.database.ContentObserver
@@ -69,7 +52,7 @@ class MainActivity : ComponentActivity() {
         val app = App.of(this)
         // Do the slow parts before the first video, but let the opening animation finish first.
         app.scope.launch { delay(1_500); runCatching { app.engine.warm() } }
-        lifecycleScope.launch { delay(2_000); if (app.rules.refresh() == true) app.watch.rulesChanged() }
+        lifecycleScope.launch { delay(2_000); app.rules.refresh(); app.watch.rulesChanged() } // also what WarmUpJob fetched meanwhile
 
         setContent {
             val settings by app.settings.flow.collectAsStateWithLifecycle(null)
@@ -82,7 +65,7 @@ class MainActivity : ComponentActivity() {
                         else {
                             val player = rememberPlayerState()
                             var link by rememberSaveable { mutableStateOf<String?>(null) }
-                            Main(app, s, player) { link = it }
+                            Main(app.watch, s, player) { link = it }
                             link?.let { text ->
                                 DownloadSheet(text, s) { queued ->
                                     link = null
@@ -110,26 +93,6 @@ class MainActivity : ComponentActivity() {
         override fun onChange(selfChange: Boolean) {
             if (check?.isActive == true) return // changes come in bursts
             check = lifecycleScope.launch { delay(700); App.of(this@MainActivity).queue.refresh().join() }
-        }
-    }
-
-    /** The app's own pages, with YouTube over or under them. */
-    @Composable
-    private fun Main(app: App, s: AppSettings, player: PlayerState, onLink: (String) -> Unit) {
-        val watch = app.watch
-        val site = watch.open
-        val playing by watch.playing.collectAsStateWithLifecycle()
-        var place by rememberSaveable { mutableStateOf(Place()) }
-        val mini = playing != null || player.item != null && !player.isVideo
-        LaunchedEffect(s.hideShorts) { watch.hideShorts = s.hideShorts }
-        Box(Modifier.fillMaxSize()) {
-            // Untouched while YouTube is over it, so everything is where it was afterwards.
-            Box(Modifier.zIndex(1f).fillMaxSize().then(if (site == null) Modifier.wash().pointerInput(Unit) {} else Modifier.alpha(0f).clearAndSetSemantics {})) {
-                Shell(s, player, place, { place = it }, onLink)
-            }
-            // Under the pages when it isn't open, because a video that is taken off the screen stalls.
-            WatchPage(watch, { place = Place(Screen.LIBRARY) }, Modifier.zIndex(if (site == null) 0f else 2f))
-            Box(Modifier.zIndex(3f)) { DownloadButton(watch, s.floatingDownload, roomBelow(site, LocalWindowShape.current.rail, mini), onLink) }
         }
     }
 

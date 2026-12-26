@@ -33,10 +33,16 @@ Personal-use Android app (sideloaded, not for Play). Share a YouTube video to it
 - **Trim handles** (1.7): `ui/TrimBar.kt` replaces `RangeSlider`. A touch within 36 dp of a handle holds it at once, before the sheet, the scrolling page or the back gesture can take the finger. When the handles overlap, the first move decides which one is meant. Covered by `TrimBarTest`.
 - **Removed files** (1.6): `DownloadQueue.refresh` compares the list with the files when the app opens, when media on the phone changes while it is open, and when the car asks for songs. Missing or trashed ones get `missing = 1`, which hides them everywhere and drops them from the player; they return if the file does. Covered by `RemovedFilesTest`.
 - **Parts** (1.5): `core/Clip.kt`; yt-dlp's `--download-sections`, which runs ffmpeg. ffmpeg can't continue a part and reports success when the internet drops, so a paused part starts over and `Engine` checks the length of the result. MP3 parts use the AAC source, because Opus can only be cut to within several seconds.
+- **YouTube inside** (1.18): the real m.youtube.com and music.youtube.com in a WebView each (`watch/Watch.kt`), which lives as long as the app. Rejected: own screens over NewPipeExtractor (much more to build, its playback was failing in December 2026) and playing through yt-dlp (6 s or more per video, nothing to browse).
+- **Ads** (1.18): `assets/watch/clean.js` runs before YouTube's scripts and cuts the ad data out of its answers. What to cut comes from uBlock Origin's lists (`core/AdRules.kt`), refreshed daily. Rules are only data for four functions; lines that would bring code or text are refused, because the page may be signed in. An ad that still gets through is muted, sped up and skipped. Covered by `AdRulesTest` and `AdRemovalTest`.
+- **Staying in place** (1.18): the page is always under or over the app's own pages, never moved off the screen or hidden while it plays. Otherwise YouTube's player drops what it has loaded and stalls for 15-20 s. Between two videos nothing plays for a moment; `Page.awake` bridges that, or the next one would never start in the background. Covered by `WatchTest`.
+- **Two sessions** (1.18): `WatchService` is separate from `PlaybackService`, so Android Auto keeps seeing only downloaded music. Audio focus makes them take turns.
+- **Floating Download button** (1.18): for what plays, not for the page that is open. Can be dragged, and turned off in Settings.
+- **Sign-in** (1.18): possible but not promised, since Google may refuse browsers inside apps. No scripts of ours run on its pages, and the app doesn't pretend to be Chrome.
 - **Share**: translucent activity with a bottom sheet, so the user stays in YouTube.
 - **Car**: Media3 `MediaLibraryService` exposes the downloaded music to Android Auto. Android head units run the normal app: rail navigation, two panes, optional larger controls.
 - **Adaptive**: rail at >=600dp wide or short landscape; two panes at >=720dp or across a hinge.
 - **Look**: ink background, ember (orange to coral) accent, mint for done, Manrope. The mark is a play triangle turned down, landing in a nest.
 
 ## Not included
-Personal playlists and mixes, sign-in / private videos, live streams while live, sites other than YouTube.
+Downloading personal playlists, mixes and private videos, a floating video window, skipping sponsors inside videos, YouTube in Android Auto, live streams while live, sites other than YouTube.

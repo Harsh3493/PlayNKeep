@@ -124,7 +124,7 @@ private fun FullScreen(watch: Watch) {
         }
     }
     AndroidView(
-        { context -> WatchBox(context) { watch.playing.value?.playing == true } },
+        { context -> WatchBox(context) { watch.awake } },
         Modifier.fillMaxSize().background(Color.Black).testTag("fullScreen"),
         onRelease = { it.removeAllViews() },
     ) { box ->
@@ -150,7 +150,7 @@ fun DownloadButton(watch: Watch, on: Boolean, above: Dp, onDownload: (String) ->
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)) {
         var size by remember { mutableStateOf(IntSize.Zero) }
         val free = IntSize((constraints.maxWidth - size.width).coerceAtLeast(1), (constraints.maxHeight - size.height).coerceAtLeast(1))
-        val rest = with(androidx.compose.ui.platform.LocalDensity.current) { (1f - above.toPx() / free.height).coerceIn(0f, 1f) }
+        val rest = with(androidx.compose.ui.platform.LocalDensity.current) { if (above == Dp.Infinity) 0f else (1f - above.toPx() / free.height).coerceIn(0f, 1f) }
         val at = if (y < 0) rest else y
         AnimatedVisibility(
             on && playing != null && watch.fullScreen == null, Modifier.offset { IntOffset((x * free.width).roundToInt(), (at * free.height).roundToInt()) }.onSizeChanged { size = it },
@@ -171,10 +171,13 @@ fun DownloadButton(watch: Watch, on: Boolean, above: Dp, onDownload: (String) ->
     }
 }
 
-/** How much the floating button leaves free: the site's own bar, or the song controls of YouTube Music. */
-fun roomBelow(site: Site?, rail: Boolean, miniPlayer: Boolean): Dp = when {
+/**
+ * How much the floating button leaves free at the bottom until it is dragged: the site's own bar, or the title and controls of YouTube Music.
+ * On the app's own pages it rests at the top, away from the buttons of running downloads.
+ */
+fun roomBelow(site: Site?, rail: Boolean): Dp = when {
     site == Site.YOUTUBE -> 72.dp
-    site == Site.MUSIC -> 260.dp
-    rail -> if (miniPlayer) 84.dp else 0.dp
-    else -> if (miniPlayer) 180.dp else 96.dp
+    site == Site.MUSIC -> 340.dp
+    rail -> 84.dp
+    else -> Dp.Infinity
 }

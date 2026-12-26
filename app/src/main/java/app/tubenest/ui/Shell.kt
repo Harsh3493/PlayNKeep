@@ -50,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -70,6 +71,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tubenest.App
 import app.tubenest.core.Links
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import app.tubenest.data.AppSettings
 import app.tubenest.playback.ArtProvider
 import app.tubenest.playback.PlayerActivity
@@ -124,8 +127,9 @@ fun Shell(settings: AppSettings, player: PlayerState, place: Place, onPlace: (Pl
             MiniPlayer(player, Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
         }
     } else Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-        val watching by app.watch.playing.collectAsStateWithLifecycle()
-        val hasPlayer = watching != null || player.item != null && !player.isVideo
+        // Only whether, not what: the position changes every second, and the pages needn't be drawn again for that.
+        val watching by remember { app.watch.playing.map { it != null }.distinctUntilChanged() }.collectAsStateWithLifecycle(app.watch.playing.value != null)
+        val hasPlayer = watching || player.item != null && !player.isVideo
         val glass = LocalGlass.current
         val source = rememberGlassSource()
         body(if (glass) Modifier.fillMaxSize().glassSource(source) else Modifier.fillMaxSize(), PaddingValues(bottom = if (hasPlayer) 200.dp else 116.dp))
