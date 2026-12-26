@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -228,8 +229,9 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
                 // There's always another one.
                 LaunchedEffect(q?.item?.id) { deck.queue?.let { if (it.at >= it.items.size - 3) deck.extend(suggest.shorts()) } }
             } else if (q != null && !song) {
-                // Slides down with the picture, and is below the screen while that is small.
-                Box(Modifier.fillMaxSize().graphicsLayer { val p = state.progress; translationY = p * h; alpha = 1f - p * 0.6f }.background(if (dark) MaterialTheme.colorScheme.background else Color.Black).pointerInput(Unit) {}) {
+                // The page behind comes into sight as the picture goes down.
+                val back = if (dark) MaterialTheme.colorScheme.background else Color.Black
+                Box(Modifier.fillMaxSize().graphicsLayer { translationY = if (state.progress >= 1f) h * 2 else 0f }.drawBehind { drawRect(back, alpha = 1f - state.progress) }.pointerInput(Unit) {}) {
                     val kept by mine.everything(Site.YOUTUBE).collectAsStateWithLifecycle()
                     VideoPage(
                         deck, tube, actions,
@@ -237,7 +239,8 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
                             kept.orEmpty().any { it.list == Mine.LIKES && it.id == q.item.id }, kept.orEmpty().any { it.list == Mine.SUBSCRIPTIONS && it.id == (deck.about?.channel?.id ?: q.item.byId) },
                             { mine.toggle(Mine.LIKES, Site.YOUTUBE, q.item) }, { mine.toggle(Mine.SUBSCRIPTIONS, Site.YOUTUBE, it) }, { saving = Site.YOUTUBE to q.item }, { share(Site.YOUTUBE, q.item) }, { onDownload(q.item.link(Site.YOUTUBE)) },
                         ),
-                        with(density) { under.toDp() } + 16.dp, !s.hideShorts, Modifier.padding(top = with(density) { if (state.full) 0.dp else spots.large.bottom.toDp() }),
+                        with(density) { under.toDp() } + 16.dp, !s.hideShorts, // Stays under the picture, and is gone before it could cross the list's own text.
+                        Modifier.graphicsLayer { val p = state.progress; translationY = p * spots.way; alpha = (1f - p * 3f).coerceIn(0f, 1f) }.padding(top = with(density) { if (state.full) 0.dp else spots.large.bottom.toDp() }),
                     )
                 }
             }

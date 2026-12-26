@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
@@ -184,6 +185,33 @@ class WatchTest {
             test.runOnMainSync { controller.seekToNext() }
             until("next song") { app.watch.playing.value.let { it != null && it.id != SONG && it.playing } }
         } finally { test.runOnMainSync { controller.release() } }
+    }
+
+    private fun top(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
+
+    @Test fun thePlayersStayUnderTheFinger() {
+        watchLong()
+        back()
+        until("small") { tagged("miniPlayer") && buttons() == 1 }
+        val from = rule.onNodeWithTag("miniPlayer").fetchSemanticsNode().boundsInRoot.center
+        val video = top("miniPlayer")
+        rule.onRoot().performTouchInput { down(from); repeat(20) { moveBy(Offset(0f, -30f)) } }
+        rule.waitForIdle()
+        assertEquals("the video goes up with it", video - 600, top("miniPlayer"), 90f)
+        until("the button is out of the way") { buttons() == 0 }
+        rule.onRoot().performTouchInput { up() }
+        until("and is back") { buttons() == 1 }
+
+        visit(Site.MUSIC, SONG)
+        until("song plays") { plays(SONG) }
+        rule.onNodeWithTag("songMini").performClick()
+        until("large") { top("songPage") == 0f }
+        rule.onRoot().performTouchInput { down(Offset(width / 2f, height * 0.3f)); repeat(20) { moveBy(Offset(0f, 30f)) } }
+        rule.waitForIdle()
+        assertEquals("the song goes down with it", 600f, top("songPage"), 90f)
+        until("out of the way again") { buttons() == 0 }
+        rule.onRoot().performTouchInput { up() }
+        until("back again") { buttons() == 1 }
     }
 
     @Test fun theButtonMovesOnlyWhenHeld() {

@@ -72,18 +72,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import app.tubenest.core.Playing
 import app.tubenest.core.Site
 import app.tubenest.tube.Deck
@@ -110,18 +116,20 @@ fun BoxScope.SongPage(watch: Watch, deck: Deck, tube: Tube, state: FrameState, n
     var up by remember { mutableFloatStateOf(0f) }
     val glow by animateColorAsState(tint(item.id), label = "glow")
     val wayNow by rememberUpdatedState(way)
+    var coverAt by remember { mutableStateOf(Offset.Zero) }
     Box(
         Modifier.fillMaxSize().graphicsLayer {
             // Out of reach of any finger once it is small.
             translationY = if (state.progress >= 1f) height * 2 else state.progress * way
-            alpha = (1.15f - state.progress).coerceIn(0f, 1f)
-        }.background(Color.Black).background(Brush.verticalGradient(listOf(glow, Color.Black))).draggable(
+        }.background(Color.Black).background(Brush.verticalGradient(listOf(glow, Color.Black)))
+            // Takes on the small player's colour on its way there.
+            .drawBehind { drawRect(MINI_BACK, alpha = state.progress) }.draggable(
             rememberDraggableState { dy -> if (state.progress == 0f && (dy < 0 || up < 0)) up += dy else state.drag(dy / wayNow) }, Orientation.Vertical, enabled = !state.small,
             onDragStarted = { up = 0f }, onDragStopped = { v -> if (up < -120f || up < 0 && v < -1200) sheet = 0 else state.release(v / wayNow); up = 0f },
         ).testTag("songPage"),
     ) {
         Column(Modifier.align(Alignment.TopCenter).widthIn(max = 560.dp).fillMaxSize().statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(56.dp).graphicsLayer { alpha = leaving(state) }.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Tap(Icons.Rounded.KeyboardArrowDown, "Minimise", 48.dp, 30.dp) { state.shrink() }
                 Spacer(Modifier.weight(1f))
                 Row(Modifier.height(36.dp).background(Color(0x26FFFFFF), CircleShape).padding(3.dp)) {
@@ -132,8 +140,17 @@ fun BoxScope.SongPage(watch: Watch, deck: Deck, tube: Tube, state: FrameState, n
                 Spacer(Modifier.weight(1f))
                 Tap(Icons.Rounded.MoreVert, "More", 48.dp, 24.dp, onClick = marks.onMenu)
             }
-            Box(Modifier.padding(top = (coverTop - 56.dp).coerceAtLeast(0.dp)).size(coverSide)) { if (!picture) Swipe(deck, Modifier.fillMaxSize()) { Cover(large(item.image), Modifier.fillMaxSize(), RoundedCornerShape(10.dp)) } }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).weight(1f), Arrangement.SpaceEvenly) {
+            // The cover itself becomes the small player's.
+            Box(Modifier.padding(top = (coverTop - 56.dp).coerceAtLeast(0.dp)).size(coverSide).onPlaced { coverAt = it.positionInParent() + (it.parentLayoutCoordinates?.positionInParent() ?: Offset.Zero) }.graphicsLayer {
+                val p = state.progress
+                transformOrigin = TransformOrigin(0f, 0f)
+                val s = lerp(1f, MINI_COVER.toPx() / size.width, p)
+                scaleX = s
+                scaleY = s
+                translationX = p * (MINI_EDGE.toPx() - coverAt.x)
+                translationY = p * ((MUSIC_MINI - 2.dp - MINI_COVER).toPx() / 2 - coverAt.y)
+            }) { if (!picture || state.small) Swipe(deck, Modifier.fillMaxSize()) { Cover(large(item.image), Modifier.fillMaxSize(), RoundedCornerShape(10.dp)) } }
+            Column(Modifier.fillMaxWidth().graphicsLayer { alpha = leaving(state) }.padding(horizontal = 20.dp).weight(1f), Arrangement.SpaceEvenly) {
                 Column {
                     Text(item.title, Modifier.fillMaxWidth().basicMarquee(), style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp, lineHeight = 30.sp), maxLines = 1)
                     Text(item.by, Modifier.clickable(item.byId != null) { marks.onArtist() }.padding(vertical = 3.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -167,7 +184,7 @@ fun BoxScope.SongPage(watch: Watch, deck: Deck, tube: Tube, state: FrameState, n
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(56.dp).graphicsLayer { alpha = leaving(state) }, verticalAlignment = Alignment.CenterVertically) {
                 listOf("Up next", "Lyrics", "Related").forEachIndexed { i, name ->
                     val there = when (i) { 1 -> deck.song?.lyrics != null; 2 -> deck.song?.related != null; else -> true }
                     Box(Modifier.weight(1f).fillMaxHeight().clickable(there, role = Role.Tab) { sheet = i }, Alignment.Center) { Text(name, color = Color.White.copy(alpha = if (there) 0.85f else 0.3f), style = MaterialTheme.typography.titleSmall) }
@@ -177,6 +194,13 @@ fun BoxScope.SongPage(watch: Watch, deck: Deck, tube: Tube, state: FrameState, n
     }
     sheet?.let { QueueSheet(deck, tube, actions, it, { s -> sheet = s }) { sheet = null } }
 }
+
+private val MINI_BACK = Color(0xFF242424)
+private val MINI_COVER = 48.dp
+private val MINI_EDGE = 16.dp
+
+/** Buttons and text are gone before the player is halfway down. */
+private fun leaving(state: FrameState) = (1f - state.progress * 2.5f).coerceIn(0f, 1f)
 
 /** A quiet colour of its own for every song, behind the player. */
 private fun tint(id: String): Color = Color.hsv((abs(id.hashCode()) % 360).toFloat(), 0.45f, 0.32f)
@@ -209,15 +233,18 @@ fun BoxScope.SongMini(watch: Watch, deck: Deck, state: FrameState, now: Playing?
     val item = deck.queue?.item ?: return
     val wayNow by rememberUpdatedState(way)
     Column(
-        Modifier.align(Alignment.BottomCenter).padding(bottom = above).fillMaxWidth().height(MUSIC_MINI).graphicsLayer { alpha = ((state.progress - 0.7f) / 0.3f).coerceIn(0f, 1f); translationY = (state.progress - 1f) * 200f }
-            .background(Color(0xFF242424)).clickable(onClickLabel = "Open the player") { state.open() }.draggable(
+        Modifier.align(Alignment.BottomCenter).padding(bottom = above).fillMaxWidth().height(MUSIC_MINI).graphicsLayer {
+            // Rides on the upper edge of the large one, and is out of reach while that is up.
+            alpha = ((state.progress - 0.8f) * 5f).coerceIn(0f, 1f)
+            translationY = if (state.progress < 0.8f) way * 2 else (state.progress - 1f) * way
+        }.drawBehind { if (state.progress >= 1f) drawRect(MINI_BACK) }.clickable(onClickLabel = "Open the player") { state.open() }.draggable(
                 rememberDraggableState { dy -> state.drag(dy / wayNow) }, Orientation.Vertical, onDragStopped = { v -> state.release(v / wayNow) },
             ).testTag("songMini"),
     ) {
-        Row(Modifier.weight(1f).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).padding(start = MINI_EDGE, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Swipe(deck, Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Cover(item.image, Modifier.size(48.dp))
+                    Cover(item.image, Modifier.size(MINI_COVER).graphicsLayer { alpha = if (state.progress >= 1f) 1f else 0f })
                     Column(Modifier.padding(start = 16.dp)) {
                         Text(item.title, Modifier.basicMarquee(), style = MaterialTheme.typography.titleSmall, maxLines = 1, color = Color.White)
                         Text(item.by, color = Color(0xFFAAAAAA), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

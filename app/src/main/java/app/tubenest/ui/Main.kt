@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -46,6 +48,11 @@ fun Main(watch: Watch, s: AppSettings, player: PlayerState, onLink: (String) -> 
         }
         // Under the pages when it isn't open, because a video that is taken off the screen stalls.
         WatchLayer(watch, app.tube, app.deck, app.mine, app.suggest, s, frame, onLink, { place = Place(Screen.LIBRARY) }, Modifier.zIndex(if (site == null) 0f else 2f))
-        Box(Modifier.zIndex(3f)) { DownloadButton(watch, s.floatingDownload, frame.full || site != null && app.deck.queue?.item?.what == What.SHORT, if (site != null && !frame.small && app.deck.queue?.site == Site.MUSIC) onCover() else roomBelow(site, LocalWindowShape.current.rail, app.deck.queue?.site?.takeIf { frame.small }), onLink) }
+        // Out of the way while the player changes its size, and back at its new place.
+        val moving by remember { derivedStateOf { watch.open != null && frame.moving } }
+        val above = if (site != null && !frame.small && app.deck.queue?.site == Site.MUSIC) onCover() else roomBelow(site, LocalWindowShape.current.rail, app.deck.queue?.site?.takeIf { frame.small })
+        var kept by remember { mutableStateOf(above) }
+        LaunchedEffect(moving, above) { if (!moving) kept = above }
+        Box(Modifier.zIndex(3f)) { DownloadButton(watch, s.floatingDownload, moving || frame.full || site != null && app.deck.queue?.item?.what == What.SHORT, if (moving) kept else above, onLink) }
     }
 }
