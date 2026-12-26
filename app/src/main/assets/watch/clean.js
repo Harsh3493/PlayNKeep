@@ -1,4 +1,4 @@
-// Runs before YouTube's own scripts, with RULES (see AdRules.kt) and HIDE_SHORTS filled in by Watch.kt.
+// Runs before YouTube's own scripts, with RULES (see AdRules.kt) filled in by Watch.kt.
 // Ads are part of the answers YouTube's pages get. Cutting them out there means the player never hears of them.
 const inner = (o) => o !== null && typeof o === 'object';
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -98,26 +98,6 @@ for (const root of Object.keys(roots)) {
   };
   try { Object.defineProperty(window, root, { configurable: true, get: () => now, set: (v) => { now = v; try { apply(); } catch (e) {} } }); } catch (e) {}
 }
-
-// One rule per selector, so that one the engine doesn't know can't spoil the others.
-const HIDE = [
-  'ytm-ad-slot-renderer', 'ad-slot-renderer', 'ytm-promoted-video-renderer', 'ytm-promoted-sparkles-web-renderer', 'ytm-promoted-sparkles-text-search-renderer', 'ytm-companion-ad-renderer', 'ytm-companion-slot',
-  'ytm-statement-banner-renderer', 'ytm-rich-item-renderer:has(ad-slot-renderer)', 'ytm-item-section-renderer:has(> lazy-list > ad-slot-renderer)', 'ytm-mealbar-promo-renderer', 'ytmusic-mealbar-promo-renderer', 'ytmusic-statement-banner-renderer',
-  '.ytp-ad-module', '.ytp-suggested-action', '.ytp-paid-content-overlay', '.upsell-dialog-lightbox', 'ytm-app-promo-renderer', 'ytm-button-renderer:has(> a[href^="intent:"])', 'a[href^="intent:"]',
-];
-const SHORTS = [
-  'ytm-pivot-bar-item-renderer:has(.pivot-shorts)', 'ytm-rich-section-renderer:has(ytm-shorts-lockup-view-model)', 'grid-shelf-view-model:has(ytm-shorts-lockup-view-model)', 'ytm-reel-shelf-renderer', 'ytm-shorts-lockup-view-model',
-];
-const dress = () => {
-  const root = document.documentElement;
-  if (!root) return false;
-  const style = document.createElement('style');
-  style.textContent = HIDE.map((s) => s + '{display:none!important}').concat(SHORTS.map((s) => '.nest-no-shorts ' + s + '{display:none!important}')).join('\n');
-  root.appendChild(style);
-  root.classList.toggle('nest-no-shorts', HIDE_SHORTS);
-  return true;
-};
-if (!dress()) new MutationObserver((_, o) => { if (dress()) o.disconnect(); }).observe(document, { childList: true });
 
 // If an ad still gets through: silent, fast, and skipped as soon as that is possible.
 let before = null;

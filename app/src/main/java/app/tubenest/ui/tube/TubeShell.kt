@@ -35,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.SlowMotionVideo
 import androidx.compose.material.icons.outlined.Subscriptions
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Close
@@ -135,7 +136,7 @@ class Nav {
 val BAR = 48.dp
 
 @Composable
-fun TubeShell(nav: Nav, tube: Tube, deck: Deck, mine: Mine, suggest: Suggest, actions: Actions, shorts: Boolean, onLeave: () -> Unit, onDownloads: () -> Unit) {
+fun TubeShell(nav: Nav, tube: Tube, deck: Deck, mine: Mine, suggest: Suggest, actions: Actions, shorts: Boolean, onShorts: () -> Unit, onLeave: () -> Unit, onDownloads: () -> Unit) {
     val scope = rememberCoroutineScope()
     val c = MaterialTheme.colorScheme
     BackHandler { if (!nav.back()) onLeave() }
@@ -158,6 +159,7 @@ fun TubeShell(nav: Nav, tube: Tube, deck: Deck, mine: Mine, suggest: Suggest, ac
         }
         if (stop.where !is Where.Search) Row(Modifier.fillMaxWidth().background(c.background).navigationBarsPadding().height(BAR), verticalAlignment = Alignment.CenterVertically) {
             Tab(Icons.Outlined.Home, Icons.Rounded.Home, "Home", nav.tab == 0) { nav.pick(0) }
+            if (shorts) Tab(Icons.Outlined.SlowMotionVideo, Icons.Outlined.SlowMotionVideo, "Shorts", false, onShorts)
             Tab(Icons.Outlined.Subscriptions, Icons.Rounded.Subscriptions, "Subscriptions", nav.tab == 1) { nav.pick(1) }
             Tab(Icons.Outlined.AccountCircle, Icons.Rounded.AccountCircle, "You", nav.tab == 2) { nav.pick(2) }
         }

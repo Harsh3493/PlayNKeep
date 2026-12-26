@@ -82,6 +82,8 @@ class Watch(private val app: Context, private val rules: RuleStore) {
     var skip: (Int) -> Unit = {}
     /** A video or song played to its end. */
     var onEnded: (Playing) -> Unit = {}
+    /** A page ended because the phone ran out of memory. */
+    var onGone: (Site) -> Unit = {}
 
     private val asked = HashMap<Int, CompletableDeferred<JSONObject>>()
     private var questions = 0
@@ -225,7 +227,7 @@ class Watch(private val app: Context, private val rules: RuleStore) {
         page.scripts.clear()
         fun asset(name: String) = app.assets.open("watch/$name").bufferedReader().readText()
         // Each part in a function of its own, so that they can't disturb the page or each other.
-        val clean = "(() => { const RULES = ${rules.json()}; const HIDE_SHORTS = false;\n${asset("clean.js")}\n})();"
+        val clean = "(() => { const RULES = ${rules.json()};\n${asset("clean.js")}\n})();"
         val bridge = "if (window === top) (() => {\n${asset("bridge.js")}\n})();"
         listOf(clean, bridge).forEach { page.scripts += WebViewCompat.addDocumentStartJavaScript(page.web, it, WatchLinks.ORIGINS) }
     }
@@ -361,6 +363,7 @@ class Watch(private val app: Context, private val rules: RuleStore) {
             destroy(page)
             settle()
             if (open == page.site) show(page.site)
+            onGone(page.site)
             return true
         }
     }

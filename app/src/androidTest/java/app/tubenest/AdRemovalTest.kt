@@ -10,7 +10,6 @@ import app.tubenest.core.AdRules
 import org.json.JSONObject
 import org.json.JSONTokener
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,8 +23,8 @@ class AdRemovalTest {
 
     private fun page(rules: String, script: String): JSONObject {
         val clean = test.targetContext.assets.open("watch/clean.js").bufferedReader().readText()
-        val html = "<html><body><ytm-ad-slot-renderer id=ad>ad</ytm-ad-slot-renderer><ytm-reel-shelf-renderer id=shorts>s</ytm-reel-shelf-renderer>" +
-            "<script>(() => { const RULES = $rules; const HIDE_SHORTS = true;\n$clean\n})()</script><script>var out = {}; $script</script></body></html>"
+        val html = "<html><body>" +
+            "<script>(() => { const RULES = $rules;\n$clean\n})()</script><script>var out = {}; $script</script></body></html>"
         val done = CountDownLatch(1)
         var result = ""
         test.runOnMainSync {
@@ -84,12 +83,5 @@ class AdRemovalTest {
         assertEquals("own", o.getString("kept"))
         assertEquals("""{"videoId":"x","context":{}}""", o.getString("other"))
         assertEquals("[\n 1\n]", o.getString("pretty"))
-    }
-
-    @Test fun adsAndShortsAreHidden() {
-        val o = page(builtIn, "const see = (id) => getComputedStyle(document.getElementById(id)).display; out.ad = see('ad'); out.shorts = see('shorts'); document.documentElement.classList.remove('nest-no-shorts'); out.shown = see('shorts');")
-        assertEquals("none", o.getString("ad"))
-        assertEquals("none", o.getString("shorts"))
-        assertFalse(o.getString("shown") == "none")
     }
 }

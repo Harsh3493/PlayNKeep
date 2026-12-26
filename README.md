@@ -2,7 +2,7 @@
 
 Saves YouTube videos (4K to 144p, with or without sound) and MP3s to `Download/TubeNest/Video` and `Download/TubeNest/Audio`. For personal use, installed by APK.
 
-YouTube and YouTube Music also open inside the app, without ads and without an account. Whatever plays there can be saved with the floating Download button. Blocking ads is against YouTube's terms, so keep this off the Play Store.
+YouTube and YouTube Music also open inside the app, in screens that look and work like theirs, without ads and without an account. Subscriptions, likes, history and playlists stay on the phone. Whatever plays there can be saved with the floating Download button. Blocking ads is against YouTube's terms, so keep this off the Play Store.
 
 ## Install
 Ready-made files are in `dist/`:
@@ -21,7 +21,7 @@ In Android Studio, open this folder. Release builds are signed with the key in `
 - all three into `dist/`: `tools/release.sh`
 
 Keep a private copy of `keystore/`. Updates signed with another key won't install over the app. Versions up to 1.15 were signed with this Mac's debug key; the files in `dist/` install over those too (Android 13 and newer switch to the new key).
-Debug builds are an app of their own (`app.tubenest.debug`), beside the real one.
+Debug builds are an app of their own (`app.tubenest.debug`), beside the real one. The `trial` build type is the same app at release speed, for trying things on a phone.
 
 `ANDROID_SERIAL=emulator-5554 ./gradlew :app:connectedDebugAndroidTest` runs the tests on an emulator. Without the first part they run on every connected device.
 
@@ -29,8 +29,10 @@ Debug builds are an app of their own (`app.tubenest.debug`), beside the real one
 - `core/`: links, file names, format choice, progress. Plain Kotlin, unit tested.
 - `download/`: yt-dlp engine, queue, notification service, saving files
 - `playback/`: player, Android Auto library
-- `watch/`: YouTube and YouTube Music inside the app, ad rules, lock screen controls. Its page scripts are in `assets/watch/`
-- `ui/`: screens
+- `watch/`: YouTube's own pages, out of sight, as the engine: they play and answer questions. Ad rules, lock screen controls. The page scripts are in `assets/watch/`
+- `tube/`: YouTube's and YouTube Music's lists, the queue, suggestions
+- `data/`: downloads, settings, and the person's own subscriptions, likes, history and playlists
+- `ui/`: screens. `ui/tube/` is YouTube, `ui/music/` YouTube Music, `ui/player/` the video player
 - `docs/design.md`: decisions and what was left out
 
 ## Android Auto

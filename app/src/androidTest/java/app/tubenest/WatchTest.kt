@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -66,6 +67,7 @@ class WatchTest {
     private fun visit(site: Site, id: String) = test.runOnMainSync { app.watch.show(site); app.deck.play(site, Item(if (site == Site.MUSIC) What.SONG else What.VIDEO, id, "Test")) }
     private fun back() { test.runOnMainSync { rule.activity.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle() }
     private fun shows(label: String) = rule.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty()
+    private fun wide() = rule.activity.resources.configuration.let { it.screenWidthDp > it.screenHeightDp }
     private fun tagged(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     /** Plays the long video in the large player. */
     private fun watchLong() {
@@ -118,6 +120,20 @@ class WatchTest {
         rule.onNodeWithText("Playback speed").performClick()
         rule.onNodeWithText("1.5x").performClick()
         until("faster") { app.watch.playing.value?.rate == 1.5f }
+    }
+
+    @Test fun swipeUpIsFullScreenAndBackGoesStepByStep() {
+        watchLong()
+        rule.onNodeWithTag("picture").performTouchInput { swipeUp(centerY, centerY - 400f, 150) }
+        until("turns") { wide() }
+        back()
+        until("upright") { !wide() }
+        assertTrue("still large", tagged("picture") && !tagged("miniPlayer"))
+        back()
+        until("small") { tagged("miniPlayer") }
+        assertTrue("plays on", app.watch.playing.value?.playing == true)
+        back()
+        until("leaves YouTube") { app.watch.open == null }
     }
 
     @Test fun theNextVideoFollowsAfterAMomentToSayNo() {
@@ -196,7 +212,8 @@ class WatchTest {
         until("who sings, and more songs") { (app.deck.queue?.items?.size ?: 0) > 5 && app.deck.queue!!.item.by.isNotEmpty() }
         rule.onNodeWithText("Up next").performClick()
         until("queue") { tagged("queue") }
-        back()
+        // A real key press, because the queue is a window of its own.
+        test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         until("queue closes") { !tagged("queue") }
         rule.onNodeWithTag("songPage").performTouchInput { swipeDown(height * 0.6f, height * 0.95f, 150) }
         rule.waitForIdle()

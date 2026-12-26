@@ -21,6 +21,7 @@ import app.tubenest.App
 import app.tubenest.core.Site
 import app.tubenest.data.AppSettings
 import app.tubenest.playback.PlayerState
+import app.tubenest.tube.What
 import app.tubenest.ui.player.rememberFrameState
 import app.tubenest.watch.Watch
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -45,6 +46,6 @@ fun Main(watch: Watch, s: AppSettings, player: PlayerState, onLink: (String) -> 
         }
         // Under the pages when it isn't open, because a video that is taken off the screen stalls.
         WatchLayer(watch, app.tube, app.deck, app.mine, app.suggest, s, frame, onLink, { place = Place(Screen.LIBRARY) }, Modifier.zIndex(if (site == null) 0f else 2f))
-        Box(Modifier.zIndex(3f)) { DownloadButton(watch, s.floatingDownload, frame.full, if (site != null && !frame.small && app.deck.queue?.site == Site.MUSIC) onCover() else roomBelow(site, LocalWindowShape.current.rail, app.deck.queue?.site?.takeIf { frame.small }), onLink) }
+        Box(Modifier.zIndex(3f)) { DownloadButton(watch, s.floatingDownload, frame.full || site != null && app.deck.queue?.item?.what == What.SHORT, if (site != null && !frame.small && app.deck.queue?.site == Site.MUSIC) onCover() else roomBelow(site, LocalWindowShape.current.rail, app.deck.queue?.site?.takeIf { frame.small }), onLink) }
     }
 }

@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -82,6 +84,7 @@ import app.tubenest.ui.tube.BAR
 import app.tubenest.ui.tube.ItemMenu
 import app.tubenest.ui.tube.Marks
 import app.tubenest.ui.tube.Nav
+import app.tubenest.ui.tube.Press
 import app.tubenest.ui.tube.Red
 import app.tubenest.ui.tube.SaveSheet
 import app.tubenest.ui.tube.TubeShell
@@ -100,6 +103,7 @@ import app.tubenest.ui.music.MusicActions
 import app.tubenest.ui.music.MUSIC_MINI
 import app.tubenest.ui.music.MUSIC_BAR
 import app.tubenest.tube.Target
+import app.tubenest.ui.player.ShortControls
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material.icons.outlined.Tune
@@ -134,6 +138,9 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
     val q = deck.queue
     val song = q?.site == Site.MUSIC
     val large = q != null && !state.small && site != null
+    val short = q?.item?.what == What.SHORT
+    // Google asks something itself, like for consent.
+    val asks = site != null && watch.pages[site]?.let { it.atDoor && !it.failed } == true
 
     fun share(site: Site, item: Item) = context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, item.link(site)), null))
     fun download(site: Site, item: Item) {
@@ -182,6 +189,7 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
             val density = LocalDensity.current
             val top = WindowInsets.statusBars.getTop(density).toFloat()
             val under = WindowInsets.navigationBars.getBottom(density).toFloat()
+            val keyboard = WindowInsets.ime.getBottom(density).toFloat()
             val w = constraints.maxWidth.toFloat()
             val h = constraints.maxHeight.toFloat()
             val bar = when { nav.now.where is Where.Search -> 0.dp; last == Site.MUSIC -> MUSIC_BAR; else -> BAR }
@@ -190,23 +198,28 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
             // How far the song's page slides down until it is the small player.
             val songWay = with(density) { h - under - (bar + MUSIC_MINI).toPx() }.coerceAtLeast(1f)
             val spots = with(density) {
-                if (song) {
+                if (asks) { val at = Rect(0f, top + 48.dp.toPx(), w, h - maxOf(under, keyboard)); Spots(at, at) }
+                else if (song) {
                     val side = coverSide.toPx()
                     val at = if (state.full) Rect(0f, 0f, w, h) else Rect(Offset((w - side) / 2, top + coverTop.toPx() + side * 7 / 32), Size(side, side * 9 / 16))
                     Spots(at, at.translate(0f, songWay))
                 } else {
                     val wide = minOf(w, h * 0.55f * 16 / 9)
-                    val at = if (state.full) Rect(0f, 0f, w, h) else Rect(Offset((w - wide) / 2, top), Size(wide, wide * 9 / 16))
+                    val at = if (state.full) Rect(0f, 0f, w, h) else if (short) Rect(0f, top, w, h - under) else Rect(Offset((w - wide) / 2, top), Size(wide, wide * 9 / 16))
                     Spots(at, Rect(Offset(w - (192 + 8).dp.toPx(), h - under - (bar + 108.dp + 16.dp).toPx()), Size(192.dp.toPx(), 108.dp.toPx())))
                 }
             }
 
             if (last == Site.MUSIC) MusicTheme { MusicShell(musicNav, tube, deck, mine, music, if (q == null) 0.dp else if (song) MUSIC_MINI else 124.dp, { share(Site.MUSIC, it) }, { download(Site.MUSIC, it) }, watch::close) { watch.close(); onDownloads() } }
-            else TubeShell(tubeNav, tube, deck, mine, suggest, actions, !s.hideShorts, watch::close) { watch.close(); onDownloads() }
-            BackHandler(large) { state.shrink() }
+            else TubeShell(tubeNav, tube, deck, mine, suggest, actions, !s.hideShorts, { scope.launch { suggest.shorts().let { if (it.isNotEmpty()) { deck.play(Site.YOUTUBE, it); state.open() } } } }, watch::close) { watch.close(); onDownloads() }
+            BackHandler(large) { if (short) deck.close() else state.shrink() }
             BackHandler(state.full) { state.full = false }
 
-            if (q != null && !song) {
+            if (short) {
+                if (large) Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {})
+                // There's always another one.
+                LaunchedEffect(q?.item?.id) { deck.queue?.let { if (it.at >= it.items.size - 3) deck.extend(suggest.shorts()) } }
+            } else if (q != null && !song) {
                 // Slides down with the picture, and is below the screen while that is small.
                 Box(Modifier.fillMaxSize().graphicsLayer { val p = state.progress; translationY = p * h; alpha = 1f - p * 0.6f }.background(if (dark) MaterialTheme.colorScheme.background else Color.Black).pointerInput(Unit) {}) {
                     val kept by mine.everything(Site.YOUTUBE).collectAsStateWithLifecycle()
@@ -234,14 +247,22 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
                 if (site != null) SongMini(watch, deck, state, now, with(density) { under.toDp() } + bar, songWay)
             }
             if (q != null && state.full) Box(Modifier.fillMaxSize().background(Color.Black))
+            if (asks) Row(Modifier.zIndex(1.4f).fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) {}.statusBarsPadding(), verticalAlignment = Alignment.Top) {
+                BackHandler { val page = watch.pages[site]; if (page?.web?.canGoBack() == true) page.web.goBack() else watch.close() }
+                Press(Icons.Rounded.Close, "Close") { watch.close() }
+                Text("Google asks", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
+            }
             PlayerFrame(
                 // Behind everything while only the sound is wanted: taken off the screen, it would stall.
-                state, spots, deck::close, Modifier.zIndex(if (q == null || song && !(picture && large)) -1f else 1f),
+                state, spots, deck::close, Modifier.zIndex(if (asks) 1.5f else if (q == null || song && !(picture && large)) -1f else 1f), !short, asks,
                 picture = { AndroidView(watch::attach, Modifier.fillMaxSize().testTag("web"), onRelease = watch::detach) },
-                controls = { val now by watch.playing.collectAsStateWithLifecycle(); if (q != null && (!song || state.full)) Controls(watch, deck, state, now) { menu = true } },
+                controls = { val now by watch.playing.collectAsStateWithLifecycle(); if (q != null && short) {
+                    val kept by mine.everything(Site.YOUTUBE).collectAsStateWithLifecycle()
+                    ShortControls(watch, deck, tube, now, kept.orEmpty().any { it.list == Mine.LIKES && it.id == q.item.id }, { mine.toggle(Mine.LIKES, Site.YOUTUBE, q.item) }, actions.channel, { share(Site.YOUTUBE, q.item) }, { onDownload(q.item.link(Site.YOUTUBE)) })
+                } else if (q != null && (!song || state.full)) Controls(watch, deck, state, now) { menu = true } },
                 mini = { if (q != null && !song) Mini(watch, deck, state) },
             )
-            if (large && (!song || picture)) FullScreen(watch, state) else if (large) Upright()
+            if (large && !short && (!song || picture)) FullScreen(watch, state) else if (large) Upright()
             Door(watch, onDownloads, Modifier.zIndex(2f))
             val sheets = @Composable {
                 about?.let { (at, i) ->
@@ -344,7 +365,8 @@ private fun FullScreen(watch: Watch, state: FrameState) {
     val phone = LocalWindowShape.current.let { minOf(it.width, it.height) < 600.dp }
     val sideways = size.width > size.height
     val wide = watch.playing.value?.wide != false
-    if (phone) LaunchedEffect(sideways) { if (sideways) state.full = true else if (activity.requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) state.full = false }
+    // Only when the person turned the phone, not when the button did.
+    if (phone) LaunchedEffect(sideways) { if (activity.requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) state.full = sideways }
     DisposableEffect(state.full) {
         val bars = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
         if (state.full) {

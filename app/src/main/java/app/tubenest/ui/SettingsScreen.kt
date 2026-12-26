@@ -46,6 +46,8 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Slideshow
 import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material.icons.rounded.Swipe
+import androidx.compose.material.icons.rounded.Subscriptions
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.Devices
@@ -157,11 +159,11 @@ private fun SettingsList(s: AppSettings, onGuide: (() -> Unit)?, bottom: Padding
                 }, enabled = !checkingRules)
             }
             Line()
-            Entry("Clear YouTube data", if (cleared) "Cleared." else "Forgets what was watched here, and signs out", Icons.Rounded.DeleteSweep) { QuietButton("Clear", { askClear = true }) }
+            Entry("Clear YouTube data", if (cleared) "Cleared." else "Forgets what was watched, heard and searched for", Icons.Rounded.DeleteSweep) { QuietButton("Clear", { askClear = true }) }
         }
         if (askClear) BackDialog(
-            { askClear = false }, "Clear YouTube data?", "What plays now stops, and suggestions start from nothing. Your downloads stay.",
-            confirm = { TextButton({ askClear = false; app.watch.clear(); cleared = true }) { Text("Clear") } },
+            { askClear = false }, "Clear YouTube data?", "What plays now stops, and suggestions start from nothing. Your downloads, likes, subscriptions and playlists stay.",
+            confirm = { TextButton({ askClear = false; app.deck.close(); app.mine.forget(); app.tube.forget(); app.watch.clear(); cleared = true }) { Text("Clear") } },
             dismiss = { TextButton({ askClear = false }) { Text("Keep it") } },
         )
 
@@ -314,7 +316,9 @@ private fun <T> Pick(title: String, body: String, icon: ImageVector, options: Li
 private class Topic(val icon: ImageVector, val title: String, val body: String)
 
 private val topics = listOf(
-    Topic(Icons.Rounded.SmartDisplay, "YouTube and Music in TubeNest", "Tap YouTube or YouTube Music on Home. No account is needed. Play something, then tap the floating Download button to save it. Hold the button and move it if it is in the way, or turn it off in Settings.\n\nThe sound goes on when you close the page, open another app or lock the phone. Stop it with the cross in the bar at the bottom of TubeNest."),
+    Topic(Icons.Rounded.SmartDisplay, "YouTube and Music in TubeNest", "Tap YouTube or YouTube Music on Home. No account is needed. Play something, then tap the floating Download button to save it. Hold the button and move it if it is in the way, or turn it off in Settings.\n\nThe sound goes on when you leave, open another app or lock the phone. Stop it with the cross in the bar at the bottom of TubeNest."),
+    Topic(Icons.Rounded.Swipe, "Moving around in the player", "Swipe the video down to make it small and keep searching. Tap it to make it large again, or swipe it away to close it. Swipe up, or turn the phone, for the full screen.\n\nDouble tap the left or right side to skip 10 seconds. Hold a finger on the video for double speed. The gear on the video has quality, speed, captions and a sleep timer.\n\nIn YouTube Music, swipe the cover sideways for the next song and up for what comes next."),
+    Topic(Icons.Rounded.Subscriptions, "Subscriptions, likes and playlists", "Subscribe, Like and Save work without an account and stay on this phone. Find them under You in YouTube and under Library in YouTube Music. Home suggests videos from what was watched here. Comments can be read, not written."),
     Topic(Icons.Rounded.Block, "If ads come back", "YouTube changes often. In Settings, tap Update next to Ad rules, then close and open the video again. If that doesn't help, a newer TubeNest is needed."),
     Topic(Icons.Rounded.Share, "Download from the YouTube app", "Open a video in YouTube, tap Share and pick TubeNest. If you don't see it, tap More at the end of the row. The quality list opens over YouTube, and you can keep watching after you tap Download."),
     Topic(Icons.Rounded.TouchApp, "Download with a link", "Copy a video's link, open TubeNest and tap Paste link. Normal videos and Shorts both work."),

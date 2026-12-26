@@ -75,6 +75,8 @@ class Mine(private val dao: MineDao, private val scope: CoroutineScope) {
 
     fun newList(site: Site, name: String, first: Item?) = go { val id = dao.create(MyList(site = site, name = name)); if (first != null) dao.put(first.kept(id, site)) }
     fun deleteList(list: MyList) = go { dao.delete(list.id); dao.clear(list.id, list.site) }
+    /** What was watched, heard and searched for. Likes, subscriptions and playlists stay. */
+    fun forget() = go { for (site in Site.entries) { dao.clear(HISTORY, site); dao.clear(SEARCHES, site) } }
     fun clear(list: Long, site: Site) = go { dao.clear(list, site) }
 
     private fun go(what: suspend () -> Unit) { scope.launch { what() } }

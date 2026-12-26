@@ -142,7 +142,7 @@ private fun Description(about: About, onClose: () -> Unit) = ModalBottomSheet(on
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CommentsSheet(tube: Tube, first: String, count: String, onClose: () -> Unit) {
+fun CommentsSheet(tube: Tube, first: String, count: String, onClose: () -> Unit) {
     val all = remember { mutableStateListOf<Comment>() }
     var next by remember { mutableStateOf<String?>(first) }
     var failed by remember { mutableStateOf(false) }

@@ -26,6 +26,12 @@ class Suggest(private val tube: Tube, private val mine: Mine) {
         Feed(listOf(Shelf("", items)))
     }
 
+    /** Short videos, each time on other subjects. */
+    suspend fun shorts(): List<Item> = coroutineScope {
+        val lists = SHORTS.shuffled().take(3).map { async { quiet { tube.search(Site.YOUTUBE, it).items.filter { i -> i.what == What.SHORT } } } }.awaitAll()
+        lists.flatten().distinctBy { it.id }.shuffled()
+    }
+
     /** The newest videos of all subscribed channels. */
     suspend fun subscriptions(): Feed = coroutineScope {
         val channels = mine.everything(Site.YOUTUBE).filterNotNull().first().filter { it.list == Mine.SUBSCRIPTIONS }.take(30)
@@ -42,6 +48,7 @@ class Suggest(private val tube: Tube, private val mine: Mine) {
 
     companion object {
         private const val VIDEOS = "EgZ2aWRlb3PyBgQKAjoA"
+        private val SHORTS = listOf("funny", "music", "cooking", "cricket", "travel", "science", "animals", "dance", "art", "life hacks").map { "$it #shorts" }
         val TOPICS = listOf("music videos", "news today", "comedy", "movie trailers")
 
         /** The videos whose neighbours are shown: what was watched and liked last, but never two of one channel. */

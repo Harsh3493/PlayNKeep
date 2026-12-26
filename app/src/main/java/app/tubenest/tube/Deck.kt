@@ -41,6 +41,7 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
     /** Whether the large player is in sight. Otherwise the next one starts at once. */
     var seen = false
     private var waiting: Job? = null
+    private var lost = 0L
     /** Told what starts to play. */
     var onPlay: (Site, Item) -> Unit = { _, _ -> }
     /** Where something goes on that was not watched to its end. */
@@ -53,6 +54,8 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
     init {
         watch.skip = ::skip
         watch.onEnded = { ended() }
+        // Goes on where it was, but not again and again.
+        watch.onGone = { site -> if (queue?.site == site && System.currentTimeMillis() - lost > 30_000) { lost = System.currentTimeMillis(); start() } }
     }
 
     /** Plays one of [items], and the others after it. A single one is followed by what YouTube suggests. */
@@ -110,7 +113,7 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
         if (sleepAt == Long.MAX_VALUE) { sleepAt = null; return }
         val q = queue ?: return
         when {
-            repeat == Repeat.ONE -> { watch.seek(0); watch.play() }
+            repeat == Repeat.ONE || q.item.what == What.SHORT -> { watch.seek(0); watch.play() }
             q.at + 1 < q.items.size || repeat == Repeat.ALL && q.items.size > 1 -> skip(1)
             q.site == Site.MUSIC || autoplay && !seen -> follow()
             autoplay && upNext != null -> waiting = scope.launch {
@@ -191,6 +194,13 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
         val rest = q.items.filter { it.id != item.id }
         val at = rest.indexOf(q.item)
         queue = q.copy(items = rest.toMutableList().apply { add(if (next) at + 1 else size, item) }, at = at)
+    }
+
+    /** More of the same after the last one. */
+    fun extend(items: List<Item>) {
+        val q = queue ?: return
+        val had = q.items.mapTo(HashSet()) { it.id }
+        queue = q.copy(items = q.items + items.filter { it.playable && had.add(it.id) })
     }
 
     /** In so many minutes; 0 at the end of what plays, null never. */

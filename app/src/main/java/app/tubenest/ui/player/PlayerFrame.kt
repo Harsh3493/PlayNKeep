@@ -84,10 +84,10 @@ data class Spots(val large: Rect, val small: Rect) {
 
 /**
  * The picture and what lies on it. It is always laid out at its large size and only drawn smaller, so the web page behind it
- * never notices. [controls] are for the large one, [mini] for the small one.
+ * never notices. A [bare] one is the page itself, for the few times it needs an answer from the person. [controls] are for the large one, [mini] for the small one.
  */
 @Composable
-fun BoxScope.PlayerFrame(state: FrameState, spots: Spots, onAway: () -> Unit, modifier: Modifier = Modifier, picture: @Composable () -> Unit, controls: @Composable () -> Unit, mini: @Composable () -> Unit) {
+fun BoxScope.PlayerFrame(state: FrameState, spots: Spots, onAway: () -> Unit, modifier: Modifier = Modifier, drags: Boolean = true, bare: Boolean = false, picture: @Composable () -> Unit, controls: @Composable () -> Unit, mini: @Composable () -> Unit) {
     val density = LocalDensity.current
     val corner = with(density) { 12.dp.toPx() }
     val upNow by androidx.compose.runtime.rememberUpdatedState(spots)
@@ -96,7 +96,7 @@ fun BoxScope.PlayerFrame(state: FrameState, spots: Spots, onAway: () -> Unit, mo
 
     Box(
         modifier.then(size(spots.large)).graphicsLayer {
-            val p = state.progress
+            val p = if (bare) 0f else state.progress
             val s = lerp(1f, spots.small.width / spots.large.width, p)
             transformOrigin = TransformOrigin(0f, 0f)
             scaleX = s
@@ -108,14 +108,14 @@ fun BoxScope.PlayerFrame(state: FrameState, spots: Spots, onAway: () -> Unit, mo
     ) {
         picture()
         // Over the web page, which therefore never gets a touch.
-        Box(
+        if (!bare) Box(
             size(spots.large).draggable(
                 rememberDraggableState { dy ->
                     if (state.full) up += dy
                     else if (state.progress == 0f && (dy < 0 || up < 0)) up += dy
                     else state.drag(dy / upNow.way)
                 },
-                Orientation.Vertical, enabled = !state.small,
+                Orientation.Vertical, enabled = drags && !state.small,
                 onDragStarted = { up = 0f },
                 onDragStopped = { v ->
                     val far = with(density) { 56.dp.toPx() }
@@ -130,7 +130,7 @@ fun BoxScope.PlayerFrame(state: FrameState, spots: Spots, onAway: () -> Unit, mo
         ) { if (!state.small) controls() }
     }
     // Its buttons keep their size, so they aren't drawn as part of the picture.
-    if (state.small) Box(
+    if (state.small && !bare) Box(
         modifier.then(size(spots.small)).graphicsLayer {
             translationX = spots.small.left + state.push
             translationY = lerp(spots.large.top, spots.small.top, state.progress)
