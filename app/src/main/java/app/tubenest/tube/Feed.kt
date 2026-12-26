@@ -17,7 +17,8 @@ data class Item(
 /** A page of YouTube's: what its lists are asked for with. */
 data class Target(val page: String, val params: String? = null)
 
-enum class Layout { LIST, ROW, GRID }
+/** PAGES are songs in columns of four, to swipe through sideways. */
+enum class Layout { LIST, ROW, GRID, PAGES }
 
 data class Shelf(val title: String, val items: List<Item>, val layout: Layout = Layout.LIST, val more: Target? = null)
 

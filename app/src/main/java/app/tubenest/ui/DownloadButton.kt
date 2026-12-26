@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -81,9 +82,20 @@ fun DownloadButton(watch: Watch, on: Boolean, hidden: Boolean, above: Dp, onDown
  * How much the floating button leaves free at the bottom until it is moved: the bar and the [mini] player.
  * On the app's own pages it rests at the top, away from the buttons of running downloads.
  */
-fun roomBelow(site: Site?, rail: Boolean, mini: Boolean): Dp = when {
-    site == Site.YOUTUBE -> if (mini) 184.dp else 16.dp
-    site == Site.MUSIC -> if (mini) 148.dp else 16.dp
+fun roomBelow(site: Site?, rail: Boolean, mini: Site?): Dp = when {
+    site != null -> (if (site == Site.MUSIC) 64.dp else 48.dp) + when (mini) { null -> 0.dp; Site.MUSIC -> 68.dp; Site.YOUTUBE -> 124.dp }
     rail -> 84.dp
     else -> Dp.Infinity
 }
+
+/** On the lower corner of the song's cover, where it covers no button. */
+@Composable
+fun onCover(): Dp {
+    val shape = LocalWindowShape.current
+    val bars = WindowInsets.safeDrawing.asPaddingValues()
+    val side = coverSide(shape.width, shape.height)
+    return (shape.height - bars.calculateBottomPadding() - bars.calculateTopPadding() - COVER_TOP - side - 4.dp).coerceAtLeast(0.dp)
+}
+
+val COVER_TOP = 68.dp
+fun coverSide(width: Dp, height: Dp): Dp = minOf(width - 32.dp, height * 0.46f, 528.dp)

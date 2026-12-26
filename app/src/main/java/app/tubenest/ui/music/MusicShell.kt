@@ -1,0 +1,394 @@
+package app.tubenest.ui.music
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.Album
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.outlined.Mood
+import androidx.compose.material.icons.outlined.Podcasts
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BookmarkAdded
+import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.TrendingUp
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.tubenest.core.Site
+import app.tubenest.data.Mine
+import app.tubenest.data.MineItem
+import app.tubenest.tube.Chip
+import app.tubenest.tube.Deck
+import app.tubenest.tube.Feed
+import app.tubenest.tube.Item
+import app.tubenest.tube.Target
+import app.tubenest.tube.Tube
+import app.tubenest.tube.What
+import app.tubenest.ui.tube.Chips
+import app.tubenest.ui.tube.FeedState
+import app.tubenest.ui.tube.LoadMore
+import app.tubenest.ui.tube.MyPage
+import app.tubenest.ui.tube.Nav
+import app.tubenest.ui.tube.Notice
+import app.tubenest.ui.tube.Press
+import app.tubenest.ui.tube.SearchPage
+import app.tubenest.ui.tube.Stop
+import app.tubenest.ui.tube.Where
+import app.tubenest.ui.tube.mineOf
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+
+val MUSIC_BAR = 64.dp
+val MUSIC_MINI = 68.dp
+
+/** YouTube Music's Home, Search and Library, and the pages that open from them. [room] is what the small player covers. */
+@Composable
+fun MusicShell(nav: Nav, tube: Tube, deck: Deck, mine: Mine, actions: MusicActions, room: Dp, onShare: (Item) -> Unit, onDownload: (Item) -> Unit, onLeave: () -> Unit, onDownloads: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val now = deck.queue?.item?.id
+    BackHandler { if (!nav.back()) onLeave() }
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        val stop = nav.now
+        if ((stop.where as? Where.Tab)?.n == 0) Box(Modifier.fillMaxWidth().height(320.dp).background(Brush.verticalGradient(listOf(Color(0xFF4A1230), Color(0xFF240C1C), Color.Black))))
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Box(Modifier.weight(1f)) {
+                val end = PaddingValues(bottom = room + 24.dp)
+                when (val w = stop.where) {
+                    is Where.Tab -> when (w.n) {
+                        0 -> MusicHome(stop, tube, mine, scope, now, actions, end)
+                        1 -> Explore(mine, actions, end) { nav.go(Where.Search("")) }
+                        else -> Library(mine, actions, end, { nav.go(Where.Own(it)) }, onDownloads)
+                    }
+                    is Where.Search -> SearchPage(Site.MUSIC, w.start, tube, mine, { nav.back() }) { nav.replace(Where.Results(it)) }
+                    is Where.Results -> MusicResults(stop, w.query, tube, scope, now, actions, end, { nav.back() }) { nav.go(Where.Search(w.query)) }
+                    is Where.Own -> OwnPage(w.page, stop, mine, deck, now, actions, end) { nav.back() }
+                    is Where.Page -> MusicPage(stop, w, tube, mine, deck, scope, now, actions, end, onShare, onDownload) { nav.back() }
+                    is Where.Channel, is Where.Playlist -> {}
+                }
+            }
+            if (stop.where !is Where.Search) Row(Modifier.fillMaxWidth().background(Color(0xFF121212)).navigationBarsPadding().height(MUSIC_BAR), verticalAlignment = Alignment.CenterVertically) {
+                Tab(Icons.Outlined.Home, Icons.Rounded.Home, "Home", nav.tab == 0) { nav.pick(0) }
+                Tab(Icons.Rounded.Search, Icons.Rounded.Search, "Search", nav.tab == 1) { if (nav.tab == 1 && !nav.deep) nav.go(Where.Search("")) else nav.pick(1) }
+                Tab(Icons.Outlined.LibraryMusic, Icons.Rounded.LibraryMusic, "Library", nav.tab == 2) { nav.pick(2) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.Tab(icon: ImageVector, on: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) = Column(
+    Modifier.weight(1f).height(MUSIC_BAR).clickable(role = Role.Tab, onClick = onClick).semantics(mergeDescendants = true) { this.selected = selected }, Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
+) {
+    Icon(if (selected) on else icon, null, Modifier.size(24.dp))
+    Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+}
+
+/** A feed with loading, nothing, no connection and pulling to load again. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MusicFeed(feed: FeedState, list: LazyListState, end: PaddingValues, now: String?, actions: MusicActions, numbered: Boolean = false, head: LazyListScope.(Feed?) -> Unit = {}) {
+    var pulled by remember { mutableStateOf(false) }
+    LaunchedEffect(pulled) { if (pulled) { delay(700); pulled = false } }
+    LoadMore(list, feed)
+    PullToRefreshBox(pulled, { pulled = true; feed.load() }, Modifier.fillMaxSize()) {
+        val got = feed.feed
+        LazyColumn(Modifier.fillMaxSize().testTag("feed"), list, end) {
+            head(got)
+            when {
+                got != null -> if (got.items.isEmpty()) item("none") { Notice("Nothing here", "") } else musicShelves(got, now, actions, numbered)
+                feed.failed -> item("failed") { Notice("No connection", "Check the internet connection. Your downloads still play.", "Try again") { feed.load() } }
+                else -> item("wait") { MusicSkeleton() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MusicHome(stop: Stop, tube: Tube, mine: Mine, scope: CoroutineScope, now: String?, actions: MusicActions, end: PaddingValues) = Column {
+    val first = stop.feeds.getOrPut("") { FeedState(scope, { tube.page(Site.MUSIC, HOME) }, { tube.more(Site.MUSIC, "browse", it) }) }
+    val chip = stop.chip
+    val feed = if (chip == null) first else stop.feeds.getOrPut(chip.label) { FeedState(scope, { tube.page(Site.MUSIC, HOME, chip.params) }, { tube.more(Site.MUSIC, "browse", it) }) }
+    Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(26.dp).background(app.tubenest.ui.tube.Red, CircleShape), Alignment.Center) { app.tubenest.ui.BrandMark(Modifier.size(16.dp)) }
+        Text("TubeNest Music", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleLarge)
+    }
+    val chips = first.feed?.chips.orEmpty()
+    if (chips.isNotEmpty()) Chips(chips, chip?.label, Modifier.heightIn(min = 56.dp).padding(horizontal = 4.dp, vertical = 4.dp)) { stop.chip = if (it.label == chip?.label) null else it }
+    val heard = mineOf(mine, Mine.HISTORY, Site.MUSIC)
+    MusicFeed(feed, stop.list(chip?.label.orEmpty()), end, now, actions) { if (chip == null && heard.size >= 3) item("again") { ListenAgain(heard.take(27), actions) } }
+}
+
+/** Three by three covers of what was heard last, with more pages at the side. */
+@Composable
+private fun ListenAgain(heard: List<MineItem>, actions: MusicActions) = Column {
+    ShelfTitle("Listen again")
+    val pages = heard.chunked(9)
+    val at = rememberPagerState { pages.size }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val side = ((minOf(maxWidth, 480.dp) - 48.dp) / 3)
+        val rows = (pages.first().size + 2) / 3
+        HorizontalPager(at, Modifier.height((side + 8.dp) * rows)) { p ->
+            Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
+                pages[p].chunked(3).forEach { three ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        three.forEach { h ->
+                            Box(Modifier.size(side).clip(RoundedCornerShape(6.dp)).clickable { actions.open(h.item, null) }) {
+                                Cover(large(h.image, 360), Modifier.fillMaxSize(), RoundedCornerShape(6.dp))
+                                Text(
+                                    h.title, Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xD9000000)))).padding(8.dp, 18.dp, 8.dp, 6.dp),
+                                    Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (pages.size > 1) Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) { repeat(pages.size) { Box(Modifier.size(6.dp).background(if (it == at.currentPage) Color.White else Color(0xFF555555), CircleShape)) } }
+}
+
+/** What Search shows before anything is typed. */
+@Composable
+private fun Explore(mine: Mine, actions: MusicActions, end: PaddingValues, onSearch: () -> Unit) = LazyColumn(Modifier.fillMaxSize(), contentPadding = end) {
+    item {
+        Row(Modifier.padding(16.dp, 8.dp).fillMaxWidth().height(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(role = Role.Button, onClick = onSearch).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Search, null)
+            Text("Search songs, artists", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+    item {
+        val heard = mineOf(mine, Mine.HISTORY, Site.MUSIC).take(10)
+        if (heard.isNotEmpty()) {
+            ShelfTitle("Recently played")
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(heard, { it.id }) { h ->
+                    Column(Modifier.width(72.dp).clickable { actions.open(h.item, null) }, Arrangement.spacedBy(6.dp)) {
+                        Cover(h.image, Modifier.size(72.dp), RoundedCornerShape(6.dp))
+                        Text(h.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+    }
+    item {
+        Column(Modifier.padding(16.dp, 20.dp), Arrangement.spacedBy(12.dp)) {
+            listOf(
+                Triple("New releases", Icons.Outlined.Album, "FEmusic_new_releases") to Triple("Charts", Icons.Rounded.TrendingUp, "FEmusic_charts"),
+                Triple("Moods and genres", Icons.Outlined.Mood, "FEmusic_moods_and_genres") to Triple("Podcasts", Icons.Outlined.Podcasts, "FEmusic_non_music_audio"),
+            ).forEach { (a, b) ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    listOf(a, b).forEach { (name, icon, page) ->
+                        Column(Modifier.weight(1f).height(102.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(role = Role.Button) { actions.page(Target(page), name) }.padding(14.dp), Arrangement.SpaceBetween) {
+                            Icon(icon, null, Modifier.size(26.dp))
+                            Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MusicResults(stop: Stop, query: String, tube: Tube, scope: CoroutineScope, now: String?, actions: MusicActions, end: PaddingValues, onBack: () -> Unit, onEdit: () -> Unit) = Column {
+    val first = stop.feeds.getOrPut("") { FeedState(scope, { tube.search(Site.MUSIC, query) }, { tube.more(Site.MUSIC, "search", it) }) }
+    val chip = stop.chip
+    val feed = if (chip == null) first else stop.feeds.getOrPut(chip.label) { FeedState(scope, { tube.search(Site.MUSIC, query, chip.params) }, { tube.more(Site.MUSIC, "search", it) }) }
+    Row(Modifier.fillMaxWidth().height(56.dp).padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Press(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack)
+        Box(Modifier.weight(1f).height(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(onClick = onEdit).padding(horizontal = 16.dp), Alignment.CenterStart) { Text(query, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge) }
+    }
+    val chips = first.feed?.chips.orEmpty().filter { it.params != null }
+    if (chips.isNotEmpty()) Chips(chips, chip?.label, Modifier.padding(horizontal = 4.dp)) { stop.chip = if (it.label == chip?.label) null else it }
+    MusicFeed(feed, stop.list(chip?.label.orEmpty()), end, now, actions)
+}
+
+/** An album, a playlist, an artist, a genre or a chart. */
+@Composable
+private fun MusicPage(stop: Stop, where: Where.Page, tube: Tube, mine: Mine, deck: Deck, scope: CoroutineScope, now: String?, actions: MusicActions, end: PaddingValues, onShare: (Item) -> Unit, onDownload: (Item) -> Unit, onBack: () -> Unit) {
+    val item = where.item
+    val feed = stop.feeds.getOrPut("") {
+        val list = item?.what == What.PLAYLIST && !item.id.startsWith("MPSP")
+        FeedState(scope, { if (list) tube.playlist(Site.MUSIC, item!!.id) else tube.page(Site.MUSIC, where.target.page, where.target.params) }, { tube.more(Site.MUSIC, "browse", it) })
+    }
+    val h = feed.feed?.header
+    val kept = mineOf(mine, Mine.LATER, Site.MUSIC)
+    Column {
+        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Press(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack)
+            Text(if (item == null) where.title else "", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        MusicFeed(feed, stop.list(), end, now, actions, item?.what == What.ALBUM) { got ->
+            if (item != null) item("head") {
+                val songs = got?.items.orEmpty().filter { it.playable }
+                val title = h?.title?.ifEmpty { null } ?: item.title
+                val saved = kept.any { it.id == item.id }
+                fun play(shuffle: Boolean) {
+                    val list = if (shuffle) songs.shuffled() else songs
+                    if (list.isNotEmpty()) { deck.play(Site.MUSIC, list, 0, h?.list, title); actions.open(list.first(), null) }
+                }
+                Column(Modifier.fillMaxWidth().padding(16.dp, 4.dp, 16.dp, 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+                    val artist = item.what == What.ARTIST
+                    Cover(large(h?.image ?: item.image), Modifier.size(232.dp), if (artist) CircleShape else RoundedCornerShape(8.dp))
+                    Text(title, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleLarge.copy(fontSize = androidx.compose.ui.unit.TextUnit(24f, androidx.compose.ui.unit.TextUnitType.Sp), lineHeight = androidx.compose.ui.unit.TextUnit(30f, androidx.compose.ui.unit.TextUnitType.Sp)), textAlign = TextAlign.Center)
+                    if (!h?.by.isNullOrEmpty()) Text(h!!.by, Modifier.clickable(h.byId != null) { actions.open(Item(What.ARTIST, h.byId!!, h.by), null) }.padding(4.dp), style = MaterialTheme.typography.titleSmall)
+                    Text(h?.info ?: item.under(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                    Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                        Ring(if (saved) Icons.Rounded.BookmarkAdded else Icons.Rounded.BookmarkBorder, if (saved) "Remove from library" else "Save to library") { mine.toggle(Mine.LATER, Site.MUSIC, item.copy(title = title, image = h?.image ?: item.image, by = h?.by?.ifEmpty { null } ?: item.by)) }
+                        if (!artist) Ring(Icons.Outlined.Download, "Download") { onDownload(item.copy(list = h?.list ?: item.list)) }
+                        Box(Modifier.size(64.dp).clip(CircleShape).background(Color.White).clickable(songs.isNotEmpty(), role = Role.Button) { play(false) }, Alignment.Center) { Icon(Icons.Rounded.PlayArrow, "Play all", Modifier.size(38.dp), Color.Black) }
+                        Ring(Icons.Rounded.Shuffle, "Shuffle") { play(true) }
+                        if (!artist) Ring(Icons.Outlined.Share, "Share") { onShare(item.copy(list = h?.list ?: item.list)) }
+                    }
+                    if (!h?.about.isNullOrEmpty()) {
+                        var all by remember { mutableStateOf(false) }
+                        Text(h!!.about, Modifier.clickable { all = !all }.padding(top = 10.dp), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (all) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Ring(icon: ImageVector, label: String, onClick: () -> Unit) = Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(role = Role.Button, onClick = onClick), Alignment.Center) { Icon(icon, label, Modifier.size(24.dp)) }
+
+@Composable
+private fun Library(mine: Mine, actions: MusicActions, end: PaddingValues, onOpen: (MyPage) -> Unit, onDownloads: () -> Unit) {
+    val lists by mine.lists(Site.MUSIC).collectAsStateWithLifecycle()
+    val saved = mineOf(mine, Mine.LATER, Site.MUSIC)
+    var chip by remember { mutableStateOf<Chip?>(null) }
+    var naming by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    val chips = remember { listOf("Playlists", "Albums", "Artists").map { Chip(it, null) } }
+    Column {
+        Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Library", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            Press(Icons.Rounded.Add, "New playlist") { name = ""; naming = true }
+        }
+        Chips(chips, chip?.label, Modifier.padding(horizontal = 4.dp)) { chip = if (it == chip) null else it }
+        LazyColumn(Modifier.fillMaxSize().testTag("library"), contentPadding = end) {
+            val part = chip?.label
+            if (part == null || part == "Playlists") {
+                item { Own(Icons.Outlined.ThumbUp, "Liked music", "On this phone") { onOpen(MyPage(Mine.LIKES, "Liked music")) } }
+                item { Own(Icons.Outlined.Download, "Downloads", "Also play without internet", onDownloads) }
+                item { Own(Icons.Outlined.History, "History", "What you heard last") { onOpen(MyPage(Mine.HISTORY, "History")) } }
+                items(lists, { it.id }) { l -> Own(Icons.AutoMirrored.Outlined.PlaylistPlay, l.name, "Playlist") { onOpen(MyPage(l.id, l.name)) } }
+            }
+            items(saved.filter { s -> when (part) { null -> true; "Playlists" -> s.what == What.PLAYLIST; "Albums" -> s.what == What.ALBUM; else -> s.what == What.ARTIST } }, { "s${it.id}" }) { s -> SongRow(s.item, false, onMenu = { actions.menu(s.item) }) { actions.open(s.item, null) } }
+            if (part != null && part != "Playlists" && saved.none { it.what == if (part == "Albums") What.ALBUM else What.ARTIST }) item { Notice("Nothing here yet", "Open one and tap the bookmark. It then shows here, without an account.") }
+        }
+    }
+    if (naming) AlertDialog(
+        { naming = false }, title = { Text("New playlist") }, text = { OutlinedTextField(name, { name = it.take(60) }, label = { Text("Name") }, singleLine = true) },
+        confirmButton = { TextButton({ mine.newList(Site.MUSIC, name.trim(), null); naming = false }, enabled = name.isNotBlank()) { Text("Create") } }, dismissButton = { TextButton({ naming = false }) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun Own(icon: ImageVector, name: String, more: String, onClick: () -> Unit) = Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 72.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.size(56.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(4.dp)), Alignment.Center) { Icon(icon, null, Modifier.size(26.dp)) }
+    Column(Modifier.padding(start = 16.dp)) {
+        Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(more, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** Liked music, the history or a playlist made on this phone. */
+@Composable
+private fun OwnPage(page: MyPage, stop: Stop, mine: Mine, deck: Deck, now: String?, actions: MusicActions, end: PaddingValues, onBack: () -> Unit) = Column {
+    val kept = mineOf(mine, page.list, Site.MUSIC)
+    val lists by mine.lists(Site.MUSIC).collectAsStateWithLifecycle()
+    val own = lists.firstOrNull { it.id == page.list }
+    val songs = kept.map { it.item }
+    var sure by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+        Press(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack)
+        Text(page.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (own != null || page.list == Mine.HISTORY && kept.isNotEmpty()) Press(Icons.Outlined.Delete, if (own != null) "Delete playlist" else "Clear history") { sure = true }
+    }
+    if (kept.isEmpty()) Notice("Nothing here yet", when { page.list == Mine.LIKES -> "Tap the thumb while a song plays."; own != null -> "Tap ⋮ next to a song, then Save to playlist."; else -> "" })
+    else LazyColumn(Modifier.fillMaxSize(), stop.list(), end) {
+        item {
+            Row(Modifier.padding(16.dp, 8.dp), Arrangement.spacedBy(10.dp)) {
+                Outlined("▶  Play all") { actions.playAll(songs) }
+                Outlined("Shuffle") { actions.playAll(songs.shuffled()) }
+            }
+        }
+        items(songs, { it.id }) { s -> SongRow(s, s.id == now, onMenu = { actions.menu(s) }) { actions.open(s, songs) } }
+    }
+    if (sure) AlertDialog(
+        { sure = false }, title = { Text(if (own != null) "Delete “${own.name}”?" else "Clear the history?") }, text = { Text(if (own != null) "The songs themselves aren't touched." else "“Listen again” on Home is then empty.") },
+        confirmButton = { TextButton({ sure = false; if (own != null) { mine.deleteList(own); onBack() } else mine.clear(Mine.HISTORY, Site.MUSIC) }) { Text(if (own != null) "Delete" else "Clear") } }, dismissButton = { TextButton({ sure = false }) { Text("Cancel") } },
+    )
+}
+
+private const val HOME = "FEmusic_home"

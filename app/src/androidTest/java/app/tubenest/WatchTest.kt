@@ -16,8 +16,14 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeRight
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -26,6 +32,8 @@ import app.tubenest.core.AdRules
 import app.tubenest.core.Site
 import app.tubenest.data.AppSettings
 import app.tubenest.playback.rememberPlayerState
+import app.tubenest.tube.Item
+import app.tubenest.tube.What
 import app.tubenest.ui.Adaptive
 import app.tubenest.ui.Main
 import app.tubenest.ui.TubeNestTheme
@@ -52,29 +60,82 @@ class WatchTest {
 
     @Before fun open() = rule.setContent { TubeNestTheme(settings) { Adaptive { Main(app.watch, settings, rememberPlayerState()) { link = it } } } }
 
-    @After fun close() = test.runOnMainSync { app.watch.clear() }
+    @After fun close() = test.runOnMainSync { app.deck.close(); app.watch.clear() }
 
     private fun until(what: String, seconds: Long = 40, check: () -> Boolean) = try { rule.waitUntil(seconds * 1000, check) } catch (e: Throwable) { throw AssertionError("$what, but plays ${app.watch.playing.value}", e) }
-    private fun visit(site: Site, url: String) = test.runOnMainSync { app.watch.show(site); app.watch.pages[site]!!.web.loadUrl(url) }
+    private fun visit(site: Site, id: String) = test.runOnMainSync { app.watch.show(site); app.deck.play(site, Item(if (site == Site.MUSIC) What.SONG else What.VIDEO, id, "Test")) }
+    private fun back() { test.runOnMainSync { rule.activity.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle() }
+    private fun shows(label: String) = rule.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty()
+    private fun tagged(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    /** Plays the long video in the large player. */
+    private fun watchLong() {
+        visit(Site.YOUTUBE, LONG)
+        until("video plays") { plays(LONG) }
+        rule.onNodeWithTag("miniPlayer").performClick()
+        until("large") { tagged("picture") && !tagged("miniPlayer") }
+    }
     private fun buttons() = rule.onAllNodesWithTag("downloadPlaying").fetchSemanticsNodes().size
     private fun plays(id: String) = app.watch.playing.value.let { it?.id == id && it.playing && it.positionMs > 500 }
 
     @Test fun tilesOpenTheSitesAndBackReturns() {
         rule.onNodeWithText("YouTube").performClick()
-        rule.onNodeWithContentDescription("Back to TubeNest").assertIsDisplayed()
+        until("suggestions") { rule.onAllNodesWithContentDescription("More").fetchSemanticsNodes().size > 1 }
         assertEquals(0, buttons())
-        until("page loads") { app.watch.pages[Site.YOUTUBE]!!.progress == 100 }
-        test.runOnMainSync { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.onNodeWithContentDescription("Search").performClick()
+        until("search") { tagged("search") }
+        back()
+        until("home") { !tagged("search") }
+        back()
         until("closes") { app.watch.open == null }
         rule.onNodeWithText("Paste link").assertIsDisplayed()
     }
 
+    @Test fun swipeDownKeepsPlayingWhileSearching() {
+        watchLong()
+        rule.onNodeWithTag("picture").performTouchInput { swipeDown(centerY, centerY + 1200f, 200) }
+        until("small") { tagged("miniPlayer") }
+        rule.onNodeWithContentDescription("Search").performClick()
+        rule.onNodeWithTag("search").performTextInput("despacito")
+        rule.onNodeWithTag("search").performImeAction()
+        until("results") { rule.onAllNodesWithContentDescription("More").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue("still plays", plays(LONG))
+        rule.onNodeWithTag("miniPlayer").performTouchInput { swipeRight(startX = centerX, durationMillis = 100) }
+        until("closed") { app.deck.queue == null && app.watch.playing.value == null }
+    }
+
+    @Test fun doubleTapSkipsAndTheMenuSetsQualityAndSpeed() {
+        watchLong()
+        val from = app.watch.playing.value!!.positionMs
+        rule.onNodeWithTag("picture").performTouchInput { doubleClick(Offset(width * 0.9f, height / 2f)) }
+        until("skips 10 s", 4) { (app.watch.playing.value?.positionMs ?: 0) > from + 9_000 }
+        fun menu() { rule.onNodeWithTag("picture").performTouchInput { click(Offset(width / 2f, height * 0.3f)) }; until("controls") { shows("Settings") }; rule.onNodeWithContentDescription("Settings").performClick() }
+        menu()
+        rule.onNodeWithText("Quality").performClick()
+        rule.onNodeWithText("Advanced").performClick()
+        rule.onNodeWithText("480p").performClick()
+        until("480p") { app.watch.playing.value?.level == "large" }
+        menu()
+        rule.onNodeWithText("Playback speed").performClick()
+        rule.onNodeWithText("1.5x").performClick()
+        until("faster") { app.watch.playing.value?.rate == 1.5f }
+    }
+
+    @Test fun theNextVideoFollowsAfterAMomentToSayNo() {
+        watchLong()
+        until("what's next") { app.deck.upNext != null }
+        test.runOnMainSync { app.watch.seek(app.watch.playing.value!!.durationMs - 1_500) }
+        until("asks") { app.deck.countdown != null }
+        rule.onNodeWithText("Play now").performClick()
+        until("next one plays") { app.watch.playing.value.let { it != null && it.id != LONG && it.playing && it.positionMs > 500 } }
+    }
+
     @Test fun theButtonDownloadsWhatPlaysAndCanBeTurnedOff() {
-        visit(Site.YOUTUBE, "https://m.youtube.com/watch?v=$LONG")
+        visit(Site.YOUTUBE, LONG)
         until("video plays with sound") { plays(LONG) }
         until("button") { buttons() == 1 }
         // Still for the video when the app's own pages are in front.
-        rule.onNodeWithContentDescription("Back to TubeNest").performClick()
+        back()
+        until("own pages") { app.watch.open == null }
         rule.onNodeWithTag("downloadPlaying").performClick()
         until("its link") { link == "https://www.youtube.com/watch?v=$LONG" }
         settings = settings.copy(floatingDownload = false)
@@ -87,9 +148,9 @@ class WatchTest {
     }
 
     @Test fun oneAtATimeAndTheControlsReachThePage() {
-        visit(Site.YOUTUBE, "https://m.youtube.com/watch?v=$LONG")
+        visit(Site.YOUTUBE, LONG)
         until("video plays") { plays(LONG) }
-        visit(Site.MUSIC, "https://music.youtube.com/watch?v=$SONG")
+        visit(Site.MUSIC, SONG)
         until("song takes over") { plays(SONG) }
         var paused = ""
         test.runOnMainSync { app.watch.pages[Site.YOUTUBE]!!.web.evaluateJavascript("document.querySelector('video').paused") { paused = it } }
@@ -109,7 +170,7 @@ class WatchTest {
     }
 
     @Test fun theButtonMovesOnlyWhenHeld() {
-        visit(Site.YOUTUBE, "https://m.youtube.com/watch?v=$LONG")
+        visit(Site.YOUTUBE, LONG)
         until("button") { buttons() == 1 }
         val button = rule.onNodeWithTag("downloadPlaying")
         fun top() = button.fetchSemanticsNode().positionInRoot.y
@@ -128,9 +189,27 @@ class WatchTest {
         until("tap still downloads") { link != null }
     }
 
+    @Test fun aSongKeepsPlayingSmallWhileBrowsingBothSites() {
+        visit(Site.MUSIC, SONG)
+        until("song plays") { plays(SONG) }
+        rule.onNodeWithTag("songMini").performClick()
+        until("who sings, and more songs") { (app.deck.queue?.items?.size ?: 0) > 5 && app.deck.queue!!.item.by.isNotEmpty() }
+        rule.onNodeWithText("Up next").performClick()
+        until("queue") { tagged("queue") }
+        back()
+        until("queue closes") { !tagged("queue") }
+        rule.onNodeWithTag("songPage").performTouchInput { swipeDown(height * 0.6f, height * 0.95f, 150) }
+        rule.waitForIdle()
+        // Over YouTube's lists, too.
+        test.runOnMainSync { app.watch.show(Site.YOUTUBE) }
+        until("suggestions") { rule.onAllNodesWithText("Subscriptions").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("songMini").assertIsDisplayed()
+        assertTrue("still plays", app.watch.playing.value.let { it?.id == SONG && it.playing })
+    }
+
     /** Before Android 12, Back would end the screen, and with it the page's window and the sound. */
     @Test fun playsOnAfterBackLeavesTheApp() {
-        visit(Site.YOUTUBE, "https://m.youtube.com/watch?v=$LONG")
+        visit(Site.YOUTUBE, LONG)
         until("video plays") { plays(LONG) }
         test.runOnMainSync { app.watch.close() }
         rule.waitForIdle()
@@ -144,7 +223,7 @@ class WatchTest {
 
     /** Android may hand them to the session for downloads, because both belong to this app. */
     @Test fun headsetButtonsReachThePage() {
-        visit(Site.MUSIC, "https://music.youtube.com/watch?v=$SONG")
+        visit(Site.MUSIC, SONG)
         until("song plays") { plays(SONG) }
         press(KeyEvent.KEYCODE_MEDIA_PAUSE)
         until("pause", 8) { app.watch.playing.value?.playing == false }

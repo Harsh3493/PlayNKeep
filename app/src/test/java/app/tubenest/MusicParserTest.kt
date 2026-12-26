@@ -19,7 +19,7 @@ class MusicParserTest {
         val f = feed("m-home")
         assertEquals(11, f.chips.size); assertEquals("Podcasts", f.chips.first().label); assertNotNull(f.chips.first().params); assertNotNull(f.next)
         val songs = f.shelves.first { it.title == "Song mixes" }
-        assertEquals(20, songs.items.size); assertEquals(Layout.LIST, songs.layout)
+        assertEquals(20, songs.items.size); assertEquals(Layout.PAGES, songs.layout)
         val s = songs.items.first()
         assertEquals(What.SONG, s.what); assertEquals("BmRX2g6-iQI", s.id); assertTrue(s.by.startsWith("Sai Abhyankkar, Nargis Teji")); assertNotNull(s.image)
         val lists = f.shelves.first { it.layout == Layout.ROW }

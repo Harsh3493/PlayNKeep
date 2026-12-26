@@ -57,11 +57,11 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
 
     /** Plays one of [items], and the others after it. A single one is followed by what YouTube suggests. */
     fun play(site: Site, items: List<Item>, at: Int = 0, list: String? = null, name: String = "") {
-        val playable = items.filter { it.playable }
+        val playable = items.filter { it.playable }.distinctBy { it.id }
         val first = items.getOrNull(at)?.takeIf { it.playable } ?: playable.firstOrNull() ?: return
         unshuffled = null
         shuffled = false
-        queue = Queue(site, playable, playable.indexOf(first).coerceAtLeast(0), list, name)
+        queue = Queue(site, playable, playable.indexOfFirst { it.id == first.id }.coerceAtLeast(0), list, name)
         start()
     }
 
@@ -139,7 +139,14 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
     private suspend fun learnSong(q: Queue) {
         val s = tube.song(q.item.id)
         song = s
-        val now = queue ?: return
+        var now = queue ?: return
+        // Search results don't always say who sings. The queue does.
+        val full = s.queue.firstOrNull { it.id == q.item.id }
+        if (full != null && now.item.id == full.id && full.by.isNotEmpty() && (now.item.by != full.by || now.item.byId == null)) {
+            now = now.copy(items = now.items.toMutableList().apply { set(now.at, now.item.copy(title = full.title, by = full.by, byId = full.byId, image = now.item.image ?: full.image)) })
+            queue = now
+            onPlay(now.site, now.item)
+        }
         // Near the end of the list, more songs like this one.
         if (now.item.id == q.item.id && now.at >= now.items.size - 2) {
             val had = now.items.mapTo(HashSet()) { it.id }
@@ -179,8 +186,11 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
     fun add(site: Site, item: Item, next: Boolean) {
         val q = queue
         if (q == null || q.site != site) return play(site, item)
-        val items = q.items.toMutableList().apply { add(if (next) q.at + 1 else size, item) }
-        queue = q.copy(items = items)
+        if (item.id == q.item.id) return
+        // Nothing is in it twice.
+        val rest = q.items.filter { it.id != item.id }
+        val at = rest.indexOf(q.item)
+        queue = q.copy(items = rest.toMutableList().apply { add(if (next) at + 1 else size, item) }, at = at)
     }
 
     /** In so many minutes; 0 at the end of what plays, null never. */

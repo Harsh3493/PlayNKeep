@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,6 +89,24 @@ import app.tubenest.ui.tube.TubeTheme
 import app.tubenest.ui.tube.VideoPage
 import app.tubenest.ui.tube.Where
 import app.tubenest.watch.Watch
+import java.io.IOException
+import kotlinx.coroutines.launch
+import app.tubenest.ui.music.SongPage
+import app.tubenest.ui.music.SongMini
+import app.tubenest.ui.music.SongMarks
+import app.tubenest.ui.music.MusicTheme
+import app.tubenest.ui.music.MusicShell
+import app.tubenest.ui.music.MusicActions
+import app.tubenest.ui.music.MUSIC_MINI
+import app.tubenest.ui.music.MUSIC_BAR
+import app.tubenest.tube.Target
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.outlined.Sensors
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.LibraryAdd
 
 /** The two look-alikes and their player. Stays in place, under the app's own pages, while neither is open. */
 @Composable
@@ -95,25 +114,66 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
     val site = watch.open
     var last by remember { mutableStateOf(site) }
     if (site != null) last = site
-    val nav = remember { Nav() }
+    val tubeNav = remember { Nav() }
+    val musicNav = remember { Nav() }
+    val nav = if (last == Site.MUSIC) musicNav else tubeNav
     val choices = remember { PlayerChoices() }
     val context = LocalContext.current
+    val heard = watch.playing.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     var menu by remember { mutableStateOf(false) }
-    var about by remember { mutableStateOf<Item?>(null) }
-    var saving by remember { mutableStateOf<Item?>(null) }
-    fun share(item: Item) = context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, item.link(Site.YOUTUBE)), null))
+    // The entry whose three dots were tapped, and the one that is being put into a playlist.
+    var about by remember { mutableStateOf<Pair<Site, Item>?>(null) }
+    var saving by remember { mutableStateOf<Pair<Site, Item>?>(null) }
+    /** Shows the song's video in place of its cover. */
+    var wantsPicture by remember { mutableStateOf(false) }
+    // Most songs are sound only.
+    val hasPicture by remember { derivedStateOf { heard.value?.let { it.site == Site.MUSIC && it.levels.isNotEmpty() } == true } }
+    val picture = wantsPicture && hasPicture
+    val q = deck.queue
+    val song = q?.site == Site.MUSIC
+    val large = q != null && !state.small && site != null
+
+    fun share(site: Site, item: Item) = context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, item.link(site)), null))
+    fun download(site: Site, item: Item) {
+        if (item.what != What.ALBUM || item.list != null) return onDownload(item.link(site))
+        // An album's page knows the list that can be downloaded.
+        scope.launch { try { tube.page(site, item.id).header?.list?.let { onDownload(item.copy(list = it).link(site)) } } catch (e: IOException) { /* no connection: the list shows it */ } }
+    }
+    /** A page of one site may be asked for from the player over the other. */
+    fun go(site: Site, to: Where) { state.shrink(); if (watch.open != site) watch.show(site); (if (site == Site.MUSIC) musicNav else tubeNav).go(to) }
+
     val actions = remember {
         Actions(
             open = { item ->
                 when (item.what) {
-                    What.CHANNEL, What.ARTIST -> { state.shrink(); nav.go(Where.Channel(item)) }
-                    What.PLAYLIST -> if (item.list != null) { deck.playList(Site.YOUTUBE, item.list, item.params, item.title); state.open() } else { state.shrink(); nav.go(Where.Playlist(item)) }
+                    What.CHANNEL, What.ARTIST -> go(Site.YOUTUBE, Where.Channel(item))
+                    What.PLAYLIST -> if (item.list != null) { deck.playList(Site.YOUTUBE, item.list, item.params, item.title); state.open() } else go(Site.YOUTUBE, Where.Playlist(item))
                     else -> { if (deck.queue?.item?.id != item.id) deck.play(Site.YOUTUBE, item); state.open() }
                 }
             },
-            channel = { v -> v.byId?.let { state.shrink(); nav.go(Where.Channel(Item(What.CHANNEL, it, v.by, byId = it, image = v.avatar))) } },
-            menu = { about = it },
+            channel = { v -> v.byId?.let { go(Site.YOUTUBE, Where.Channel(Item(What.CHANNEL, it, v.by, byId = it, image = v.avatar))) } },
+            menu = { about = Site.YOUTUBE to it },
+        )
+    }
+    val music = remember {
+        MusicActions(
+            open = { item, list ->
+                when (item.what) {
+                    What.GENRE -> go(Site.MUSIC, Where.Page(Target(item.id, item.params), item.title))
+                    // An endless mix has no page of its own.
+                    What.PLAYLIST -> if (item.id.startsWith("RD") && !item.id.startsWith("RDCLAK")) { deck.playList(Site.MUSIC, item.id, name = item.title); state.open() } else go(Site.MUSIC, Where.Page(Target(item.id, item.params), item.title, item))
+                    What.ALBUM, What.ARTIST, What.CHANNEL -> go(Site.MUSIC, Where.Page(Target(item.id, item.params), item.title, item))
+                    else -> {
+                        if (deck.queue?.item?.id != item.id) { if (list != null) deck.play(Site.MUSIC, list, list.indexOf(item).coerceAtLeast(0)) else deck.play(Site.MUSIC, item) }
+                        state.open()
+                    }
+                }
+            },
+            page = { to, title -> go(Site.MUSIC, Where.Page(to, title)) },
+            menu = { about = Site.MUSIC to it },
+            playAll = { deck.play(Site.MUSIC, it); state.open() },
         )
     }
 
@@ -124,19 +184,29 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
             val under = WindowInsets.navigationBars.getBottom(density).toFloat()
             val w = constraints.maxWidth.toFloat()
             val h = constraints.maxHeight.toFloat()
+            val bar = when { nav.now.where is Where.Search -> 0.dp; last == Site.MUSIC -> MUSIC_BAR; else -> BAR }
+            val coverSide = coverSide(maxWidth, maxHeight)
+            val coverTop = COVER_TOP
+            // How far the song's page slides down until it is the small player.
+            val songWay = with(density) { h - under - (bar + MUSIC_MINI).toPx() }.coerceAtLeast(1f)
             val spots = with(density) {
-                val wide = minOf(w, h * 0.55f * 16 / 9)
-                val large = if (state.full) Rect(0f, 0f, w, h) else Rect(Offset((w - wide) / 2, top), Size(wide, wide * 9 / 16))
-                Spots(large, Rect(Offset(w - (192 + 8).dp.toPx(), h - under - (BAR + 108.dp + 16.dp).toPx()), Size(192.dp.toPx(), 108.dp.toPx())))
+                if (song) {
+                    val side = coverSide.toPx()
+                    val at = if (state.full) Rect(0f, 0f, w, h) else Rect(Offset((w - side) / 2, top + coverTop.toPx() + side * 7 / 32), Size(side, side * 9 / 16))
+                    Spots(at, at.translate(0f, songWay))
+                } else {
+                    val wide = minOf(w, h * 0.55f * 16 / 9)
+                    val at = if (state.full) Rect(0f, 0f, w, h) else Rect(Offset((w - wide) / 2, top), Size(wide, wide * 9 / 16))
+                    Spots(at, Rect(Offset(w - (192 + 8).dp.toPx(), h - under - (bar + 108.dp + 16.dp).toPx()), Size(192.dp.toPx(), 108.dp.toPx())))
+                }
             }
-            val q = deck.queue
-            val large = q != null && !state.small && site != null
 
-            TubeShell(nav, tube, deck, mine, suggest, actions, !s.hideShorts, watch::close) { watch.close(); onDownloads() }
+            if (last == Site.MUSIC) MusicTheme { MusicShell(musicNav, tube, deck, mine, music, if (q == null) 0.dp else if (song) MUSIC_MINI else 124.dp, { share(Site.MUSIC, it) }, { download(Site.MUSIC, it) }, watch::close) { watch.close(); onDownloads() } }
+            else TubeShell(tubeNav, tube, deck, mine, suggest, actions, !s.hideShorts, watch::close) { watch.close(); onDownloads() }
             BackHandler(large) { state.shrink() }
             BackHandler(state.full) { state.full = false }
 
-            if (q != null) {
+            if (q != null && !song) {
                 // Slides down with the picture, and is below the screen while that is small.
                 Box(Modifier.fillMaxSize().graphicsLayer { val p = state.progress; translationY = p * h; alpha = 1f - p * 0.6f }.background(if (dark) MaterialTheme.colorScheme.background else Color.Black).pointerInput(Unit) {}) {
                     val kept by mine.everything(Site.YOUTUBE).collectAsStateWithLifecycle()
@@ -144,37 +214,84 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
                         deck, tube, actions,
                         Marks(
                             kept.orEmpty().any { it.list == Mine.LIKES && it.id == q.item.id }, kept.orEmpty().any { it.list == Mine.SUBSCRIPTIONS && it.id == (deck.about?.channel?.id ?: q.item.byId) },
-                            { mine.toggle(Mine.LIKES, Site.YOUTUBE, q.item) }, { mine.toggle(Mine.SUBSCRIPTIONS, Site.YOUTUBE, it) }, { saving = q.item }, { share(q.item) }, { onDownload(q.item.link(Site.YOUTUBE)) },
+                            { mine.toggle(Mine.LIKES, Site.YOUTUBE, q.item) }, { mine.toggle(Mine.SUBSCRIPTIONS, Site.YOUTUBE, it) }, { saving = Site.YOUTUBE to q.item }, { share(Site.YOUTUBE, q.item) }, { onDownload(q.item.link(Site.YOUTUBE)) },
                         ),
                         with(density) { under.toDp() } + 16.dp, !s.hideShorts, Modifier.padding(top = with(density) { if (state.full) 0.dp else spots.large.bottom.toDp() }),
                     )
                 }
-                if (state.full) Box(Modifier.fillMaxSize().background(Color.Black))
             }
+            if (q != null && song) MusicTheme {
+                val now by watch.playing.collectAsStateWithLifecycle()
+                val kept by mine.everything(Site.MUSIC).collectAsStateWithLifecycle()
+                SongPage(
+                    watch, deck, tube, state, now,
+                    SongMarks(
+                        kept.orEmpty().any { it.list == Mine.LIKES && it.id == q.item.id }, { mine.toggle(Mine.LIKES, Site.MUSIC, q.item) }, { saving = Site.MUSIC to q.item }, { share(Site.MUSIC, q.item) }, { onDownload(q.item.link(Site.MUSIC)) },
+                        { about = Site.MUSIC to q.item }, { q.item.byId?.let { music.open(Item(What.ARTIST, it, q.item.by), null) } },
+                    ),
+                    music, songWay, h, coverSide, coverTop, picture, hasPicture, { wantsPicture = it },
+                )
+                if (site != null) SongMini(watch, deck, state, now, with(density) { under.toDp() } + bar, songWay)
+            }
+            if (q != null && state.full) Box(Modifier.fillMaxSize().background(Color.Black))
             PlayerFrame(
-                state, spots, deck::close, Modifier.zIndex(if (q == null) -1f else 1f),
+                // Behind everything while only the sound is wanted: taken off the screen, it would stall.
+                state, spots, deck::close, Modifier.zIndex(if (q == null || song && !(picture && large)) -1f else 1f),
                 picture = { AndroidView(watch::attach, Modifier.fillMaxSize().testTag("web"), onRelease = watch::detach) },
-                controls = { val now by watch.playing.collectAsStateWithLifecycle(); if (q != null) Controls(watch, deck, state, now) { menu = true } },
-                mini = { if (q != null) Mini(watch, deck, state) },
+                controls = { val now by watch.playing.collectAsStateWithLifecycle(); if (q != null && (!song || state.full)) Controls(watch, deck, state, now) { menu = true } },
+                mini = { if (q != null && !song) Mini(watch, deck, state) },
             )
-            if (large) FullScreen(watch, state)
+            if (large && (!song || picture)) FullScreen(watch, state) else if (large) Upright()
             Door(watch, onDownloads, Modifier.zIndex(2f))
-            about?.let { i ->
-                val page = (nav.now.where as? Where.Own)?.page?.takeIf { p -> state.small && mine.has(p.list, Site.YOUTUBE, i.id) }
-                ItemMenu(i, Site.YOUTUBE, mine, page, { deck.add(Site.YOUTUBE, i, true) }, { saving = i }, { onDownload(i.link(Site.YOUTUBE)) }, { share(i) }) { about = null }
+            val sheets = @Composable {
+                about?.let { (at, i) ->
+                    val page = (nav.now.where as? Where.Own)?.page?.takeIf { p -> state.small && mine.has(p.list, at, i.id) }
+                    val extra = if (at == Site.YOUTUBE) emptyList() else buildList<Triple<ImageVector, String, () -> Unit>> {
+                        val playing = i.id == deck.queue?.item?.id
+                        if (i.playable && !playing) add(Triple(Icons.Outlined.Sensors, "Start radio") { deck.play(at, i); state.open() })
+                        if (i.playable) add(Triple(Icons.Outlined.ThumbUp, if (mine.has(Mine.LIKES, at, i.id)) "Remove from liked music" else "Add to liked music") { mine.toggle(Mine.LIKES, at, i) })
+                        else add(Triple(Icons.Outlined.LibraryAdd, if (mine.has(Mine.LATER, at, i.id)) "Remove from library" else "Save to library") { mine.toggle(Mine.LATER, at, i) })
+                        if (i.playable && i.byId != null) add(Triple(Icons.Outlined.Person, "Go to artist") { music.open(Item(What.ARTIST, i.byId, i.by), null) })
+                        if (playing) add(Triple(Icons.Outlined.Tune, "Sleep timer and playback") { menu = true })
+                    }
+                    ItemMenu(i, at, mine, page, extra, { deck.add(at, i, true) }, { saving = at to i }, { download(at, i) }, { share(at, i) }) { about = null }
+                }
+                saving?.let { (at, i) -> SaveSheet(i, at, mine) { saving = null } }
+                if (menu) { val now by watch.playing.collectAsStateWithLifecycle(); PlayerMenu(watch, deck, now, choices) { menu = false } }
             }
-            saving?.let { SaveSheet(it, Site.YOUTUBE, mine) { saving = null } }
-            if (menu) { val now by watch.playing.collectAsStateWithLifecycle(); PlayerMenu(watch, deck, now, choices) { menu = false } }
+            if ((about?.first ?: saving?.first ?: q?.site) == Site.MUSIC) MusicTheme(sheets) else sheets()
         }
     }
     LaunchedEffect(deck.queue == null) { if (deck.queue == null) { state.full = false; state.shrink() } }
+
+    // The clock and the battery stay readable: white over Music and over the video's black edge.
+    val activity = LocalActivity.current
+    val whiteAbove = dark || site == Site.MUSIC || large
+    val whiteBelow = dark || site == Site.MUSIC || large && song
+    if (activity != null) LaunchedEffect(whiteAbove, whiteBelow, site == null, dark) {
+        val bars = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+        bars.isAppearanceLightStatusBars = if (site == null) !dark else !whiteAbove
+        bars.isAppearanceLightNavigationBars = if (site == null) !dark else !whiteBelow
+    }
+}
+
+/** A song's page needs the height of a phone that is held upright. */
+@Composable
+private fun Upright() {
+    val activity = LocalActivity.current ?: return
+    if (LocalWindowShape.current.let { minOf(it.width, it.height) >= 600.dp }) return
+    DisposableEffect(Unit) {
+        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        onDispose { activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    }
 }
 
 /** Its address, for sharing and downloading. */
 fun Item.link(site: Site): String {
     val at = if (site == Site.MUSIC) "https://music.youtube.com" else "https://www.youtube.com"
     return when (what) {
-        What.PLAYLIST, What.ALBUM -> "$at/playlist?list=${list ?: id}"
+        What.ALBUM -> if (list != null) "$at/playlist?list=$list" else "$at/browse/$id"
+        What.PLAYLIST -> "$at/playlist?list=${list ?: id}"
         What.CHANNEL, What.ARTIST -> "$at/channel/$id"
         else -> "$at/watch?v=$id"
     }

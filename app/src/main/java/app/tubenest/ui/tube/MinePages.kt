@@ -176,17 +176,18 @@ fun MyListPage(page: MyPage, stop: Stop, mine: Mine, deck: Deck, actions: Action
 /** What the three dots offer. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ItemMenu(item: Item, site: Site, mine: Mine, from: MyPage?, onNext: () -> Unit, onSave: () -> Unit, onDownload: () -> Unit, onShare: () -> Unit, onClose: () -> Unit) = ModalBottomSheet(onClose, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+fun ItemMenu(item: Item, site: Site, mine: Mine, from: MyPage?, extra: List<Triple<ImageVector, String, () -> Unit>> = emptyList(), onNext: () -> Unit, onSave: () -> Unit, onDownload: () -> Unit, onShare: () -> Unit, onClose: () -> Unit) = ModalBottomSheet(onClose, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
     fun act(what: () -> Unit): () -> Unit = { what(); onClose() }
     Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 8.dp)) {
         Text(item.title, Modifier.padding(20.dp, 0.dp, 20.dp, 10.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+        extra.forEach { (icon, text, what) -> MenuRow(icon, text, act(what)) }
         if (item.playable) {
             MenuRow(Icons.Outlined.QueuePlayNext, "Play next in queue", act(onNext))
             if (site == Site.YOUTUBE) { val later = mine.has(Mine.LATER, site, item.id); MenuRow(Icons.Outlined.AccessTime, if (later) "Remove from Watch later" else "Save to Watch later", act { mine.toggle(Mine.LATER, site, item) }) }
             MenuRow(Icons.AutoMirrored.Outlined.PlaylistAdd, "Save to playlist", act(onSave))
         }
         if (item.what == What.CHANNEL) MenuRow(Icons.Outlined.Subscriptions, if (mine.has(Mine.SUBSCRIPTIONS, site, item.id)) "Unsubscribe" else "Subscribe", act { mine.toggle(Mine.SUBSCRIPTIONS, site, item) })
-        else MenuRow(Icons.Outlined.Download, "Download", act(onDownload))
+        else if (item.what != What.ARTIST) MenuRow(Icons.Outlined.Download, "Download", act(onDownload))
         MenuRow(Icons.Outlined.Share, "Share", act(onShare))
         if (from != null) MenuRow(Icons.Outlined.Delete, "Remove from ${from.name}", act { mine.remove(from.list, site, item.id) })
     }

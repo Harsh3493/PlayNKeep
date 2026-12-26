@@ -30,7 +30,8 @@ object MusicParser {
                         val title = head.text("title").ifEmpty { v.text("title") }
                         val layout = when {
                             key == "gridRenderer" -> Layout.GRID
-                            key == "musicCarouselShelfRenderer" && items.none { it.what == What.SONG && v.list("contents").firstOrNull().obj("musicTwoRowItemRenderer") == null } -> Layout.ROW
+                            key == "musicCarouselShelfRenderer" && v.list("contents").firstOrNull().obj("musicResponsiveListItemRenderer") != null -> Layout.PAGES
+                            key == "musicCarouselShelfRenderer" -> Layout.ROW
                             else -> Layout.LIST
                         }
                         val more = head.at("title", "runs", 0, "navigationEndpoint").page() ?: head.at("moreContentButton").find("browseEndpoint")?.let { JSONObject().put("browseEndpoint", it).page() } ?: v.at("title", "runs", 0, "navigationEndpoint").page()

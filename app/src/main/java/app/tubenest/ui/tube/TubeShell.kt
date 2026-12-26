@@ -87,6 +87,7 @@ import app.tubenest.tube.Deck
 import app.tubenest.tube.Feed
 import app.tubenest.tube.Item
 import app.tubenest.tube.Suggest
+import app.tubenest.tube.Target
 import app.tubenest.tube.Tube
 import app.tubenest.tube.What
 import coil3.compose.AsyncImage
@@ -101,6 +102,8 @@ sealed interface Where {
     data class Channel(val item: Item) : Where
     data class Playlist(val item: Item) : Where
     data class Own(val page: MyPage) : Where
+    /** YouTube Music's albums, artists, genres and charts; [item] is null for the last two. */
+    data class Page(val target: Target, val title: String, val item: Item? = null) : Where
 }
 
 /** One page in the way back, with what it had loaded and how far it was scrolled. */
@@ -150,6 +153,7 @@ fun TubeShell(nav: Nav, tube: Tube, deck: Deck, mine: Mine, suggest: Suggest, ac
                 is Where.Results -> Results(stop, w.query, tube, scope, actions, shorts, { nav.back() }) { nav.go(Where.Search(w.query)) }
                 is Where.Channel -> ChannelPage(stop, w.item, tube, mine, scope, actions, shorts) { nav.back() }
                 is Where.Playlist -> PlaylistPage(stop, w.item, tube, deck, scope, actions) { nav.back() }
+                is Where.Page -> {}
             }
         }
         if (stop.where !is Where.Search) Row(Modifier.fillMaxWidth().background(c.background).navigationBarsPadding().height(BAR), verticalAlignment = Alignment.CenterVertically) {
