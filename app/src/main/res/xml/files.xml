@@ -3,4 +3,5 @@
 <paths>
     <external-path name="downloads" path="Download/TubeNest/"/>
     <external-path name="saved" path="Download/PlayNKeep/"/>
+    <cache-path name="update" path="update/"/>
 </paths>

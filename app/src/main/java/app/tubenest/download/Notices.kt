@@ -12,6 +12,7 @@ import app.tubenest.App
 import app.tubenest.MainActivity
 import app.tubenest.R
 import app.tubenest.core.LiveProgress
+import app.tubenest.core.Release
 import app.tubenest.core.formatBytes
 import app.tubenest.core.formatEta
 import app.tubenest.data.DownloadItem
@@ -39,6 +40,7 @@ class Notices(private val context: Context) {
             listOf(
                 NotificationChannel(PROGRESS, "Download progress", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) },
                 NotificationChannel(FINISHED, "Finished and failed downloads", NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(UPDATES, "New versions of PlayNKeep", NotificationManager.IMPORTANCE_DEFAULT),
                 NotificationChannel(STOPPED, "Paused and cancelled downloads", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) },
             ),
         )
@@ -115,6 +117,14 @@ class Notices(private val context: Context) {
 
     fun continued() = nm.cancel(INTERRUPTED)
 
+    fun update(release: Release) = nm.notify(
+        UPDATE,
+        base(UPDATES).setContentTitle("PlayNKeep ${release.version} is ready").setContentText("Tap to update, ${formatBytes(release.size)}")
+            .setContentIntent(openApp(context, code = UPDATE) { putExtra(MainActivity.UPDATE, true) }).build(),
+    )
+
+    fun updated() = nm.cancel(UPDATE)
+
     fun summary(running: Int, waiting: Int): Notification = base(PROGRESS)
         .setContentTitle(
             when {
@@ -161,10 +171,12 @@ class Notices(private val context: Context) {
         private const val PROGRESS = "progress"
         private const val FINISHED = "finished"
         private const val STOPPED = "stopped"
+        private const val UPDATES = "updates"
         private const val GROUP = "downloads"
         const val SUMMARY = 1
         private const val SEVERAL = 2
         private const val INTERRUPTED = 3
+        private const val UPDATE = 4
         private const val CANCELLED_MS = 10_000L
         const val PAUSE = "pause"
         const val CANCEL = "cancel"
@@ -175,10 +187,10 @@ class Notices(private val context: Context) {
         private val Long.outcomeId get() = toInt() + 1_000_100
         private val DownloadItem.outcomeId get() = id.outcomeId
 
-        private fun openApp(context: Context, playId: Long = -1): PendingIntent = PendingIntent.getActivity(
-            context, playId.toInt(),
+        private fun openApp(context: Context, playId: Long = -1, code: Int = playId.toInt(), more: Intent.() -> Unit = {}): PendingIntent = PendingIntent.getActivity(
+            context, code,
             Intent(context, MainActivity::class.java).putExtra(MainActivity.PLAY, playId)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).apply(more),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }
