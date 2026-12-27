@@ -1,10 +1,39 @@
-.gradle/
+# Built files
 build/
+.gradle/
+.kotlin/
+.cxx/
+.externalNativeBuild/
+captures/
+dist/
+app/release/
+*.apk
+*.aab
+*.idsig
+
+# Secrets: signing keys, passwords, tokens
+keystore/
+keystore.properties
+passwords.txt
+*.jks
+*.keystore
+*.p12
+*.pem
+.env*
+google-services.json
+
+# This computer only
 local.properties
 .idea/
 *.iml
-.kotlin/
+.vscode/
 .DS_Store
-dist/
-keystore/
-app/release/
+Thumbs.db
+CLAUDE.local.md
+.claude/settings.local.json
+
+# Leftovers
+*.log
+*.hprof
+*.tmp
+__pycache__/

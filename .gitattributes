@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.xz binary
+*.png binary
+*.ttf binary
+tools/signing-lineage binary
+
+# Saved answers of YouTube's, not worth reading in a diff or counting as code
+app/src/test/resources/tube/*.json linguist-generated -diff
