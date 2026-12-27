@@ -374,7 +374,7 @@ class WatchTest {
         until("tap still downloads") { link != null }
     }
 
-    @Test fun aSongKeepsPlayingSmallWhileBrowsingBothSites() {
+    @Test fun aSongKeepsPlayingSmallInMusicButNotOverYouTube() {
         visit(Site.MUSIC, SONG)
         until("song plays") { plays(SONG) }
         rule.onNodeWithTag("songMini").performClick()
@@ -422,11 +422,13 @@ class WatchTest {
         until("it plays") { plays(SONG) }
         rule.onNodeWithTag("songPage").performTouchInput { swipeDown(height * 0.6f, height * 0.95f, 150) }
         rule.waitForIdle()
-        // Over YouTube's lists, too.
-        test.runOnMainSync { app.watch.show(Site.YOUTUBE) }
-        until("suggestions") { rule.onAllNodesWithText("Subs").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("songMini").assertIsDisplayed()
         assertTrue("still plays", app.watch.playing.value.let { it?.id == SONG && it.playing })
+        // YouTube has a player of its own.
+        test.runOnMainSync { app.watch.show(Site.YOUTUBE) }
+        until("suggestions") { rule.onAllNodesWithText("Subs").fetchSemanticsNodes().isNotEmpty() }
+        assertFalse(tagged("songMini"))
+        until("the song stops") { app.watch.playing.value?.playing != true }
     }
 
     @Test fun backMakesASongSmallAlsoAfterChangingSites() {
