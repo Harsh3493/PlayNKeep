@@ -3,6 +3,9 @@
 All notable changes, in the format of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
+### Added
+- Picture-in-picture for YouTube: leaving the app while a video plays shows it in a small window over other apps. It can be turned off in YouTube's settings.
+- Background playback, a switch in YouTube's settings. Turned off, a video pauses when the screen goes off or you leave the app.
 
 ## [1.27.0] - 2026-12-27
 ### Added

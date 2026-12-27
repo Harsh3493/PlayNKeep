@@ -24,6 +24,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -109,6 +110,8 @@ fun rememberFrameState(): FrameState { val scope = rememberCoroutineScope(); ret
 data class Spots(val large: Rect, val small: Rect, val area: Rect? = null) {
     val way get() = (small.top - large.top).coerceAtLeast(1f)
     val middle get() = area?.center?.y ?: small.center.y
+    /** Where it is drawn now. */
+    fun at(state: FrameState) = small(state).let { s -> val p = state.progress; Rect(Offset(lerp(large.left, s.left, p), lerp(large.top, s.top, p)) + state.push, Size(lerp(large.width, s.width, p), lerp(large.height, s.height, p))) }
     fun small(state: FrameState) = if (area == null) small else Rect(Offset(if (state.right) small.left else area.left, if (state.lower) small.top else area.top), small.size)
 }
 
@@ -119,6 +122,7 @@ data class Spots(val large: Rect, val small: Rect, val area: Rect? = null) {
 @Composable
 fun BoxScope.PlayerFrame(state: FrameState, spots: Spots, onAway: () -> Unit, modifier: Modifier = Modifier, drags: Boolean = true, bare: Boolean = false, picture: @Composable () -> Unit, controls: @Composable () -> Unit, mini: @Composable () -> Unit) {
     val density = LocalDensity.current
+    val floating = app.tubenest.ui.LocalFloating.current
     val corner = with(density) { 12.dp.toPx() }
     val upNow by androidx.compose.runtime.rememberUpdatedState(spots)
     fun size(r: Rect) = with(density) { Modifier.size(r.width.toDp(), r.height.toDp()) }
@@ -138,7 +142,7 @@ fun BoxScope.PlayerFrame(state: FrameState, spots: Spots, onAway: () -> Unit, mo
             scaleY = s
             translationX = lerp(spots.large.left, small.left, p) + state.push.x - (grow - 1f) * spots.large.width / 2
             translationY = lerp(spots.large.top, small.top, p) + state.push.y - (grow - 1f) * spots.large.height
-            if (p > 0f) { clip = true; shape = RoundedCornerShape(corner * p / s) }
+            if (p > 0f && !floating.on) { clip = true; shape = RoundedCornerShape(corner * p / s) }
         },
     ) {
         picture()
@@ -162,10 +166,10 @@ fun BoxScope.PlayerFrame(state: FrameState, spots: Spots, onAway: () -> Unit, mo
                     if (state.full || up > 0) up = 0f else settling = scope.launch { animate(up, 0f) { value, _ -> up = value } }
                 },
             ),
-        ) { if (!state.small) controls() }
+        ) { if (!state.small && !floating.on) controls() }
     }
     // Its buttons keep their size, so they aren't drawn as part of the picture.
-    if (state.small && !bare) Box(
+    if (state.small && !bare && !floating.on) Box(
         modifier.then(size(spots.small)).graphicsLayer {
             val small = spots.small(state)
             translationX = small.left + state.push.x

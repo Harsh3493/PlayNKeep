@@ -1,5 +1,7 @@
 package app.tubenest
 
+import app.tubenest.ui.inside
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.tubenest.tube.Item
@@ -53,6 +55,12 @@ class WindowTest {
         val all = List(40) { Item(if (it == 0 || it == 39) What.CHANNEL else What.VIDEO, "$it", "") }
         assertEquals(listOf("0"), lines(all, 4, 2).first().map { it.id })
         assertEquals(all.map { it.id }.toSet(), lines(all, 4, 2).flatten().map { it.id }.toSet())
+    }
+
+    @Test fun theSmallWindowShowsTheVideoWithoutTheBlackBesideIt() {
+        assertEquals("a wide phone in full screen", Rect(240f, 0f, 2160f, 1080f), inside(Rect(0f, 0f, 2400f, 1080f), 16f / 9))
+        assertEquals("a tall phone with a Short", Rect(0f, 240f, 1080f, 2160f), inside(Rect(0f, 0f, 1080f, 2400f), 9f / 16))
+        assertEquals("already its shape", Rect(0f, 100f, 1600f, 1000f), inside(Rect(0f, 100f, 1600f, 1000f), 16f / 9))
     }
 
     @Test fun noPageOfCoversHasRoomLeftOver() {

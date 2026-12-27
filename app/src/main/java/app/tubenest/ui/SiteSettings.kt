@@ -76,6 +76,8 @@ fun SiteSettings(site: Site, s: AppSettings, onBack: () -> Unit) {
             Part("General")
             if (music) Switched("Floating download button", "Shown while a song plays small. Hold it to move it.", s.floatingDownload) { scope.launch { app.settings.setFloatingDownload(it) } }
             else {
+                Switched("Background playback", if (s.backgroundVideo) "Videos go on with the screen off and in other apps" else "Videos pause when the screen goes off or you leave the app", s.backgroundVideo) { scope.launch { app.settings.setBackgroundVideo(it) } }
+                if (LocalFloating.current.offered) Switched("Picture-in-picture", "Leaving the app shows the video in a small window", s.pipVideo) { scope.launch { app.settings.setPipVideo(it) } }
                 Switched("Hide Shorts", "Leaves only normal videos", s.hideShorts) { scope.launch { app.settings.setHideShorts(it) } }
                 Switched("Floating download button", "Shown on PlayNKeep's own pages while a video plays. Hold it to move it.", s.floatingVideo) { scope.launch { app.settings.setFloatingVideo(it) } }
             }

@@ -169,6 +169,9 @@ class Watch(private val app: Context, private val rules: RuleStore) {
     /** Goes on with what was lost with its page, if anything was. */
     fun revive(): Boolean { val p = parked ?: return false; load(p.site, p.id, p.positionMs); return true }
     fun pause() { now.value?.page?.run("pause()") }
+    /** Pauses, and keeps what is still loading from starting, until [release] or until something is asked for again. */
+    fun hold() = tell("hold()")
+    fun release() = tell("release()")
     fun toggle() { if (now.value?.playing == true) pause() else play() }
     fun next() = skip(1)
     fun previous() = skip(-1)

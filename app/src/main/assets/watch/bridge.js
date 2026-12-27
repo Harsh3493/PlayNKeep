@@ -40,6 +40,8 @@ const LEAVE = new Set(['trackingParams', 'clickTrackingParams', 'loggingContext'
 
 let wanted = '';
 let stopped = false;
+// Nobody is there, so nothing starts by itself, not even what is still loading.
+let held = false;
 let last = '';
 let level = 'auto';
 let rate = 1;
@@ -75,7 +77,7 @@ const report = () => {
 };
 for (const e of ['play', 'playing', 'pause', 'waiting', 'seeked', 'ended', 'emptied', 'durationchange', 'ratechange', 'loadedmetadata']) document.addEventListener(e, (x) => {
   if (!(x.target instanceof HTMLVideoElement)) return;
-  if (e === 'play' && !wanted) { x.target.pause(); return; } // a preview the page started by itself
+  if (e === 'play' && (!wanted || held)) { x.target.pause(); return; } // a preview the page started by itself
   if (e === 'playing') {
     const p = player();
     // The first video starts without sound, as in a browser. Here it was started by a tap.
@@ -105,7 +107,7 @@ window.__tubenest = {
     } catch (e) { send({ ask: id, error: String(e && e.message) }); }
   },
   async load(id, at) {
-    wanted = id; stopped = false;
+    wanted = id; stopped = false; held = false;
     try {
       const p = await until(able);
       if (wanted !== id) return;
@@ -113,8 +115,10 @@ window.__tubenest = {
       if (level !== 'auto') useLevel(p);
     } catch (e) { if (wanted === id) send({ id, error: 'YouTube is not answering.' }); }
   },
-  play() { stopped = false; const p = player(); if (p && p.playVideo) p.playVideo(); },
+  play() { stopped = false; held = false; const p = player(); if (p && p.playVideo) p.playVideo(); },
   pause() { const p = player(); if (p && p.pauseVideo) p.pauseVideo(); },
+  hold() { held = true; this.pause(); },
+  release() { held = false; },
   seek(s) { const p = player(); if (p && p.seekTo) { p.seekTo(s, true); report(); } },
   stop() { this.pause(); stopped = true; wanted = ''; report(); },
   quality(q) { level = q; const p = player(); if (p) useLevel(p); setTimeout(report, 300); },
