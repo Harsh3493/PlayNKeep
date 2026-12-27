@@ -1,0 +1,2 @@
+* TubeNest is now called PlayNKeep. Your downloads, playlists, likes and settings stay
+* New downloads go to Download/PlayNKeep. Earlier ones stay where they are and still play

@@ -17,8 +17,8 @@ android {
         applicationId = "app.tubenest"
         minSdk = 26
         targetSdk = 36
-        versionCode = 27
-        versionName = "1.24.1"
+        versionCode = 28
+        versionName = "1.25.0"
         ndk { abiFilters += abis }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
