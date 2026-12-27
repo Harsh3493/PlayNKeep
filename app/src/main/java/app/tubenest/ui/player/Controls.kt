@@ -1,5 +1,6 @@
 package app.tubenest.ui.player
 
+import app.tubenest.ui.rim
 import androidx.compose.material.icons.rounded.CloseFullscreen
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.ui.layout.layout
@@ -179,7 +180,7 @@ fun Controls(watch: Watch, deck: Deck, state: FrameState, now: Playing?, onMenu:
                     if (now?.live == true) Text("● LIVE", Modifier.clip(CircleShape).background(Shade).padding(horizontal = 10.dp, vertical = 5.dp), Color.White, style = MaterialTheme.typography.labelMedium)
                     else if (now != null && now.durationMs > 0) Text(
                         clock(seeking?.let { (it * now.durationMs).toLong() } ?: now.positionMs) + " / " + clock(now.durationMs),
-                        Modifier.clip(CircleShape).background(Shade).padding(horizontal = 10.dp, vertical = 5.dp), Color.White, style = MaterialTheme.typography.labelMedium,
+                        Modifier.clip(CircleShape).background(Shade).rim(CircleShape).padding(horizontal = 10.dp, vertical = 5.dp), Color.White, style = MaterialTheme.typography.labelMedium,
                     )
                     Spacer(Modifier.weight(1f))
                     if (seeking == null) Round(if (state.full) Icons.Rounded.CloseFullscreen else Icons.Rounded.OpenInFull, if (state.full) "Leave full screen" else "Full screen", 32.dp, turn = 90f) { state.full = !state.full }

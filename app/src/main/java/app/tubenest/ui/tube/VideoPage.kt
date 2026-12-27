@@ -1,5 +1,6 @@
 package app.tubenest.ui.tube
 
+import app.tubenest.ui.GlassSheet
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -54,7 +55,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -214,7 +214,7 @@ private fun Description(about: About, bottom: Dp, onClose: () -> Unit) {
 /** Over a Short, which has no page below it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CommentsSheet(tube: Tube, first: String, count: String, onClose: () -> Unit) = ModalBottomSheet(onClose, containerColor = MaterialTheme.colorScheme.surfaceContainer) { CommentsList(tube, first, count, 32.dp, onClose) }
+fun CommentsSheet(tube: Tube, first: String, count: String, onClose: () -> Unit) = GlassSheet(onClose) { CommentsList(tube, first, count, 32.dp, onClose) }
 
 @Composable
 private fun CommentsList(tube: Tube, first: String, count: String, bottom: Dp, onClose: () -> Unit) {

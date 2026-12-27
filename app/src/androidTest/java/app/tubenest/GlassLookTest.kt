@@ -55,6 +55,14 @@ class GlassLookTest {
         settings.setGlass(before)
     }
 
+    @Test fun eachSiteHasItsOwnChoice() = runBlocking {
+        val settings = App.of(InstrumentationRegistry.getInstrumentation().targetContext).settings
+        val before = settings.flow.first()
+        settings.setGlassVideo(true); settings.setGlassMusic(false)
+        settings.flow.first().let { assertTrue(it.glassVideo && !it.glassMusic && it.glass == before.glass) }
+        settings.setGlassVideo(before.glassVideo); settings.setGlassMusic(before.glassMusic)
+    }
+
     /** The left half of the page is red and the right half blue; the glass lies across both, and must follow when they swap. */
     @Test fun showsWhatIsBehindItAndFollowsChanges() {
         assumeTrue(Build.VERSION.SDK_INT >= 31)

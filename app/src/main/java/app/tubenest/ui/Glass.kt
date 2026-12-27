@@ -1,5 +1,14 @@
 package app.tubenest.ui
 
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.SideEffect
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Spacer
@@ -265,12 +274,38 @@ fun Modifier.glass(source: GlassSource?, radius: Dp, layer: GraphicsLayer = reme
     }
 }
 
+/** A panel that lets the page through on the screens of the two sites, whose own schemes know only solid ones. */
+fun siteGlass(c: ColorScheme): ColorScheme = glassScheme(c).copy(surfaceVariant = c.onSurface.copy(alpha = if (c.isDark) 0.13f else 0.07f))
+
+/** A menu from below that shows a little of what is behind it. Android's own when Liquid Glass is off. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GlassSheet(
+    onClose: () -> Unit, modifier: Modifier = Modifier, state: SheetState = rememberModalBottomSheetState(), shape: Shape = BottomSheetDefaults.ExpandedShape,
+    color: Color = MaterialTheme.colorScheme.surfaceContainer, dragHandle: (@Composable () -> Unit)? = { BottomSheetDefaults.DragHandle() }, content: @Composable ColumnScope.() -> Unit,
+) {
+    var solid by remember { mutableFloatStateOf(1f) }
+    ModalBottomSheet(
+        onClose, modifier, state, shape = shape, containerColor = color.copy(alpha = solid), dragHandle = dragHandle,
+        scrimColor = if (LocalGlass.current) Color.Black.copy(alpha = 0.2f) else BottomSheetDefaults.ScrimColor,
+    ) {
+        // Its small words need a calmer ground than the download sheet, also where the phone does not blur.
+        blurBehind(state.targetValue != SheetValue.Hidden).let { SideEffect { solid = it.coerceAtLeast(0.98f) } }
+        content()
+    }
+}
+
+class GlassTab(val label: String, val icon: ImageVector, val chosen: ImageVector = icon)
+
+@Composable
+fun GlassBar(screen: Screen, source: GlassSource?, modifier: Modifier = Modifier, go: (Screen) -> Unit) =
+    GlassBar(remember { Screen.entries.map { GlassTab(it.label, it.icon) } }, screen.ordinal, source, modifier) { go(Screen.entries[it]) }
+
 /** The tab bar: a capsule of glass with a drop in it that runs to the chosen tab and can be dragged there. */
 @Composable
-fun GlassBar(screen: Screen, source: GlassSource?, modifier: Modifier = Modifier, go: (Screen) -> Unit) {
+fun GlassBar(tabs: List<GlassTab>, at: Int, source: GlassSource?, modifier: Modifier = Modifier, go: (Int) -> Unit) {
     val c = MaterialTheme.colorScheme
-    val tabs = Screen.entries
-    val state = rememberDrop(screen.ordinal)
+    val state = rememberDrop(at)
     val pos = state.pos
     val lift by state.lift
 
@@ -281,7 +316,7 @@ fun GlassBar(screen: Screen, source: GlassSource?, modifier: Modifier = Modifier
     val fill = c.primaryContainer.copy(alpha = if (c.isDark) 0.75f else 0.8f)
     val shine = if (c.isDark) 0.4f else 0.75f
     Box(
-        modifier.fillMaxWidth().height(66.dp).glass(source, 33.dp, panel).slides(state, tabs.size, { (it.width - 10.dp.toPx()) / tabs.size }, { 5.dp.toPx() + (it.width - 10.dp.toPx()) / tabs.size / 2 }) { go(tabs[it]) },
+        modifier.fillMaxWidth().height(66.dp).glass(source, 33.dp, panel).slides(state, tabs.size, { (it.width - 10.dp.toPx()) / tabs.size }, { 5.dp.toPx() + (it.width - 10.dp.toPx()) / tabs.size / 2 }, go),
     ) {
         val inside: androidx.compose.ui.graphics.drawscope.DrawScope.(Boolean) -> Unit = { bent ->
             val each = size.width / tabs.size
@@ -312,14 +347,14 @@ fun GlassBar(screen: Screen, source: GlassSource?, modifier: Modifier = Modifier
                 if (real) inside(true)
             },
         ) {
-            tabs.forEach { s ->
-                val on = s == screen
+            tabs.forEachIndexed { n, s ->
+                val on = n == at
                 val tint = if (on) c.onPrimaryContainer else c.onSurface
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().clip(CircleShape).selectable(on, null, null, role = Role.Tab) { go(s) },
+                    Modifier.weight(1f).fillMaxHeight().clip(CircleShape).selectable(on, null, null, role = Role.Tab) { go(n) },
                     Arrangement.Center, Alignment.CenterHorizontally,
                 ) {
-                    Icon(s.icon, null, Modifier.size(24.dp), tint)
+                    Icon(if (on) s.chosen else s.icon, null, Modifier.size(24.dp), tint)
                     Text(s.label, color = tint, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                 }
             }

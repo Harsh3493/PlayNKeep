@@ -26,7 +26,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import app.tubenest.ui.GlassSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -64,7 +64,7 @@ private fun speed(r: Float) = if (r == 1f) "Normal" else "${if (r % 1f == 0f) r.
 fun PlayerMenu(watch: Watch, deck: Deck, now: Playing?, choices: PlayerChoices, onClose: () -> Unit) {
     var part by remember { mutableStateOf(Part.ALL) }
     fun done(what: () -> Unit) { what(); onClose() }
-    ModalBottomSheet(onClose, Modifier.padding(horizontal = 8.dp), sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp), containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+    GlassSheet(onClose, Modifier.padding(horizontal = 8.dp), rememberModalBottomSheetState(skipPartiallyExpanded = true), RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 8.dp)) {
             val label = now?.levels?.firstOrNull { it.first == now.level }?.second.orEmpty()
             when (part) {

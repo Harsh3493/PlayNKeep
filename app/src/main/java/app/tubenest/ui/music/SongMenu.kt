@@ -1,5 +1,7 @@
 package app.tubenest.ui.music
 
+import app.tubenest.ui.rim
+import app.tubenest.ui.LocalGlass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +25,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import app.tubenest.ui.GlassSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -44,7 +46,7 @@ typealias Choice = Triple<ImageVector, String, () -> Unit>
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SongMenu(item: Item, liked: Boolean, onLike: () -> Unit, tiles: List<Choice>, rows: List<Choice>, onClose: () -> Unit) =
-    ModalBottomSheet(onClose, Modifier.padding(horizontal = 8.dp), rememberModalBottomSheetState(true), shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp), containerColor = Color(0xFF1F1F1F), dragHandle = null) {
+    GlassSheet(onClose, Modifier.padding(horizontal = 8.dp), rememberModalBottomSheetState(true), RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp), Color(0xFF1F1F1F), null) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp).height(60.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
@@ -58,7 +60,7 @@ fun SongMenu(item: Item, liked: Boolean, onLike: () -> Unit, tiles: List<Choice>
             Row(Modifier.fillMaxWidth().padding(16.dp, 16.dp, 16.dp, 12.dp), Arrangement.spacedBy(16.dp)) {
                 tiles.forEach { (icon, text, act) ->
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { act(); onClose() }, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-                        Box(Modifier.fillMaxWidth().height(64.dp).background(Color(0xFF333333), RoundedCornerShape(8.dp)), Alignment.Center) { Icon(icon, null, Modifier.size(24.dp)) }
+                        Box(Modifier.fillMaxWidth().height(64.dp).background(if (LocalGlass.current) MaterialTheme.colorScheme.surfaceVariant else Color(0xFF333333), RoundedCornerShape(8.dp)).rim(RoundedCornerShape(8.dp)), Alignment.Center) { Icon(icon, null, Modifier.size(24.dp)) }
                         Text(text, Modifier.padding(bottom = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                     }
                 }

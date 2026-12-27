@@ -1,5 +1,9 @@
 package app.tubenest.ui.music
 
+import app.tubenest.ui.rim
+import app.tubenest.ui.glass
+import app.tubenest.ui.LocalGlass
+import app.tubenest.ui.GlassSource
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -188,6 +192,7 @@ fun BoxScope.SongPage(watch: Watch, deck: Deck, tube: Tube, state: FrameState, n
     val q = deck.queue ?: return
     val item = q.item
     val scope = rememberCoroutineScope()
+    val glass = LocalGlass.current
     val sheet = remember { SheetState(scope) }
     val open by remember { derivedStateOf { sheet.up > 0f } }
     val shade by animateColorAsState(rememberShade(item), label = "shade")
@@ -208,10 +213,12 @@ fun BoxScope.SongPage(watch: Watch, deck: Deck, tube: Tube, state: FrameState, n
             // The bar comes up from below as this goes down.
             clipRect(bottom = size.height - state.progress * (wayNow + barNow)) { this@drawWithContent.drawContent() }
         }.drawBehind {
-            drawRect(Color.Black)
-            drawRect(Brush.verticalGradient(listOf(shade, deep(shade))))
+            // Glass is under it already and only has to come into sight.
+            val solid = if (glass) ((1f - state.progress) / 0.3f).coerceIn(0f, 1f) else 1f
+            drawRect(Color.Black, alpha = solid)
+            drawRect(Brush.verticalGradient(listOf(shade, deep(shade))), alpha = solid)
             // Takes on the small player's colour on its way there.
-            drawRect(MINI_BACK, alpha = state.progress)
+            drawRect(MINI_BACK, alpha = state.progress * solid)
         }.draggable(
             rememberDraggableState { dy ->
                 if (state.progress == 0f && !lifting && sheet.up == 0f && dy < 0) { lifting = true; sheet.part = Part.QUEUE }
@@ -278,7 +285,7 @@ fun BoxScope.SongPage(watch: Watch, deck: Deck, tube: Tube, state: FrameState, n
         // The upper row.
         Box(row.graphicsLayer { translationY = top; alpha = leaving(state) * (1f - late() * 2f).coerceIn(0f, 1f) }.height(48.dp).padding(horizontal = 8.dp)) {
             Tap(Icons.Rounded.KeyboardArrowDown, "Minimise", 48.dp, 30.dp) { if (sheet.up > 0f) sheet.close() else state.shrink() }
-            Row(Modifier.align(Alignment.Center).height(36.dp).clip(CircleShape).background(Color(0x1FFFFFFF))) {
+            Row(Modifier.align(Alignment.Center).height(36.dp).clip(CircleShape).background(PILL).rim(CircleShape)) {
                 Way(Icons.Outlined.Headphones, "Song", !picture, hasPicture) { onPicture(false) }
                 if (hasPicture) Way(Icons.Outlined.PlayCircle, "Video", picture, true) { onPicture(true) }
             }
@@ -294,7 +301,7 @@ fun BoxScope.SongPage(watch: Watch, deck: Deck, tube: Tube, state: FrameState, n
         }
 
         if (!shape.bare) Row(narrow.graphicsLayer { translationY = if (still) px(shape.marks) else titleY + px(70.dp) - (closedTop - sheetTop()); alpha = leaving(state) * (1f - sheet.up * 5f).coerceIn(0f, 1f) }.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.height(36.dp).clip(CircleShape).background(PILL), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.height(36.dp).clip(CircleShape).background(PILL).rim(CircleShape), verticalAlignment = Alignment.CenterVertically) {
                 Mark(if (marks.liked) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp, if (marks.liked) "Liked" else "Like", Color.Transparent, marks.onLike)
                 Box(Modifier.size(1.dp, 22.dp).background(Color(0x33FFFFFF)))
                 // As in the original, what isn't liked is also left.
@@ -457,7 +464,7 @@ private fun Way(icon: ImageVector, label: String, on: Boolean, choice: Boolean, 
 
 @Composable
 private fun Mark(icon: ImageVector, text: String, back: Color, onClick: () -> Unit) = Row(
-    Modifier.height(36.dp).clip(CircleShape).background(back).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+    Modifier.height(36.dp).clip(CircleShape).background(back).then(if (back == PILL) Modifier.rim(CircleShape) else Modifier).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
 ) { Icon(icon, null, Modifier.size(20.dp), Color.White); Text(text, color = Color.White, style = MaterialTheme.typography.labelLarge) }
 
 /** The cover with its neighbours a screen's width away: a swipe brings the next or the previous song. */
@@ -498,37 +505,47 @@ private fun Covers(watch: Watch, deck: Deck, q: Deck.Queue, shown: Boolean, modi
     }
 }
 
+/** What the small player stands on with Liquid Glass. Lies under the large one, whose cover flies over it into its place. */
+@Composable
+fun BoxScope.SongGlass(source: GlassSource, state: FrameState, above: Dp, way: Float) = Box(
+    Modifier.align(Alignment.BottomCenter).padding(start = 8.dp, end = 8.dp, bottom = above + 2.dp).fillMaxWidth().height(MUSIC_MINI - 4.dp).graphicsLayer {
+        alpha = ((state.progress - 0.6f) * 5f).coerceIn(0f, 1f)
+        translationY = (state.progress - 1f) * way
+    }.glass(source, 22.dp).testTag("songGlass"),
+)
+
 /** The small player above the bar. */
 @Composable
 fun BoxScope.SongMini(watch: Watch, deck: Deck, state: FrameState, now: Playing?, above: Dp, way: Float) {
     val item = deck.queue?.item ?: return
     val wayNow by rememberUpdatedState(way)
     val settled by remember { derivedStateOf { state.progress >= 1f } }
+    val glass = LocalGlass.current
     Box(
         Modifier.align(Alignment.BottomCenter).padding(bottom = above).fillMaxWidth().height(MUSIC_MINI).graphicsLayer {
             // Rides on the upper edge of the large one, and is out of reach while that is up.
             alpha = ((state.progress - 0.8f) * 5f).coerceIn(0f, 1f)
             translationY = if (state.progress < 0.8f) way * 2 else (state.progress - 1f) * way
-        }.drawBehind { if (state.progress >= 1f) drawRect(MINI_BACK) }.clickable(onClickLabel = "Open the player") { state.open() }.draggable(
+        }.drawBehind { if (state.progress >= 1f && !glass) drawRect(MINI_BACK) }.clickable(onClickLabel = "Open the player") { state.open() }.draggable(
             rememberDraggableState { dy -> state.drag(dy / wayNow) }, Orientation.Vertical, onDragStopped = { v -> state.release(v / wayNow) },
         ).testTag("songMini"),
     ) {
         MiniRow(watch, item, now, settled, deck)
         val at = now?.let { if (it.durationMs > 0) it.positionMs.toFloat() / it.durationMs else 0f } ?: 0f
-        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(at.coerceIn(0f, 1f)).height(2.dp).background(Color.White))
+        Box(Modifier.align(Alignment.BottomStart).then(if (glass) Modifier.padding(start = 28.dp, end = 28.dp, bottom = 3.dp) else Modifier).fillMaxWidth(at.coerceIn(0f, 1f)).height(2.dp).background(Color.White))
     }
 }
 
 /** Without its [cover] while the large one is on its way to that place. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MiniRow(watch: Watch, item: Item, now: Playing?, cover: Boolean, deck: Deck? = null) = Row(Modifier.fillMaxWidth().height(MUSIC_MINI).padding(start = MINI_EDGE), verticalAlignment = Alignment.CenterVertically) {
+private fun MiniRow(watch: Watch, item: Item, now: Playing?, cover: Boolean, deck: Deck? = null) = Row(Modifier.fillMaxWidth().height(MUSIC_MINI).padding(start = MINI_EDGE, end = if (deck != null && LocalGlass.current) 10.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
     val words = @Composable {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Cover(item.image, Modifier.size(MINI_COVER).graphicsLayer { alpha = if (cover) 1f else 0f })
             Column(Modifier.padding(start = 16.dp)) {
                 Text(item.title, Modifier.basicMarquee(), style = MaterialTheme.typography.titleSmall, maxLines = 1, color = Color.White)
-                Text(item.by, color = Grey, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(item.by, color = if (LocalGlass.current) Color.White.copy(alpha = 0.85f) else Grey, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

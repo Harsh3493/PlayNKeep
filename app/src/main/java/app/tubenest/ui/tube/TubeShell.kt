@@ -1,5 +1,18 @@
 package app.tubenest.ui.tube
 
+import app.tubenest.ui.wash
+import app.tubenest.ui.rim
+import app.tubenest.ui.glassSource
+import app.tubenest.ui.LocalGlass
+import app.tubenest.ui.GlassTab
+import app.tubenest.ui.GlassSource
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.widthIn
 import app.tubenest.ui.LocalWindowShape
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -158,14 +171,18 @@ val BAR = 48.dp
 
 /** [scope] has to live as long as [nav], whose pages load in it. */
 @Composable
-fun TubeShell(open: Boolean, nav: Nav, scope: CoroutineScope, tube: Tube, deck: Deck, mine: Mine, suggest: Suggest, actions: Actions, shorts: Boolean, onShorts: () -> Unit, onLeave: () -> Unit, onSwitch: () -> Unit, settings: @Composable () -> Unit, onDownloads: () -> Unit) {
+fun TubeShell(open: Boolean, nav: Nav, scope: CoroutineScope, tube: Tube, deck: Deck, mine: Mine, suggest: Suggest, actions: Actions, shorts: Boolean, onShorts: () -> Unit, onLeave: () -> Unit, onSwitch: () -> Unit, source: GlassSource, settings: @Composable () -> Unit, onDownloads: () -> Unit) {
     val c = MaterialTheme.colorScheme
     // Stays composed under the app's own pages, where Back isn't for it.
     BackHandler(open) { if (!nav.back()) onLeave() }
     val rail = LocalWindowShape.current.rail
     val stop = nav.now
-    Row(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
-        if (rail && stop.where !is Where.Search) SideBar(c.background) {
+    val glass = LocalGlass.current
+    val bar = !rail && stop.where !is Where.Search
+    val edge = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    // The same boxes with and without glass, so switching it doesn't throw away where the person is.
+    Box(Modifier.fillMaxSize()) { CompositionLocalProvider(LocalUnder provides if (glass && bar) GLASS_BAR + edge else 0.dp) { Row((if (glass) Modifier.fillMaxSize().glassSource(source).wash() else Modifier.fillMaxSize().background(c.background)).statusBarsPadding()) {
+        if (rail && stop.where !is Where.Search) SideBar(if (glass) Color.Transparent else c.background) {
             SideTab(if (nav.tab != 2) Icons.Rounded.Home else Icons.Outlined.Home, "Home", nav.tab != 2) { nav.pick(0) }
             if (shorts) SideTab(Icons.Outlined.SlowMotionVideo, "Shorts", false, onShorts)
             SideTab(if (nav.tab == 2) Icons.Rounded.AccountCircle else Icons.Outlined.AccountCircle, "You", nav.tab == 2) { nav.pick(2) }
@@ -187,11 +204,16 @@ fun TubeShell(open: Boolean, nav: Nav, scope: CoroutineScope, tube: Tube, deck: 
                     is Where.Page -> {}
                 }
             }
-            if (!rail && stop.where !is Where.Search) Row(Modifier.fillMaxWidth().background(c.background).navigationBarsPadding().height(BAR), verticalAlignment = Alignment.CenterVertically) {
+            if (bar && !glass) Row(Modifier.fillMaxWidth().background(c.background).navigationBarsPadding().height(BAR), verticalAlignment = Alignment.CenterVertically) {
                 Tab(Icons.Outlined.Home, Icons.Rounded.Home, "Home", nav.tab != 2) { nav.pick(0) }
                 if (shorts) Tab(Icons.Outlined.SlowMotionVideo, Icons.Outlined.SlowMotionVideo, "Shorts", false, onShorts)
                 Tab(Icons.Outlined.AccountCircle, Icons.Rounded.AccountCircle, "You", nav.tab == 2) { nav.pick(2) }
             }
+        }
+    } }
+        if (bar && glass) {
+            val tabs = remember(shorts) { listOfNotNull(GlassTab("Home", Icons.Outlined.Home, Icons.Rounded.Home), if (shorts) GlassTab("Shorts", Icons.Outlined.SlowMotionVideo) else null, GlassTab("You", Icons.Outlined.AccountCircle, Icons.Rounded.AccountCircle)) }
+            FloatingBar(tabs, if (nav.tab == 2) tabs.lastIndex else 0, source, Modifier.align(Alignment.BottomCenter)) { when (tabs[it].label) { "Home" -> nav.pick(0); "You" -> nav.pick(2); else -> onShorts() } }
         }
     }
 }
@@ -209,7 +231,7 @@ fun Press(icon: ImageVector, label: String, modifier: Modifier = Modifier, onCli
 /** Straight to the other one of the two. */
 @Composable
 fun SwitchTo(site: Site, onClick: () -> Unit) = Box(Modifier.testTag("switch").height(48.dp).clip(CircleShape).clickable(onClickLabel = "Open ${site.label}", role = Role.Button, onClick = onClick), Alignment.Center) {
-    Row(Modifier.height(34.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape).padding(start = 7.dp, end = 13.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
+    Row(Modifier.height(34.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape).rim(CircleShape).padding(start = 7.dp, end = 13.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
         val music = site == Site.MUSIC
         Box(if (music) Modifier.size(22.dp).background(Red, CircleShape) else Modifier.size(26.dp, 19.dp).background(Red, RoundedCornerShape(5.dp)), Alignment.Center) { Icon(if (music) Icons.Rounded.MusicNote else Icons.Rounded.PlayArrow, null, Modifier.size(15.dp), androidx.compose.ui.graphics.Color.White) }
         Text(if (music) "Music" else "YouTube", style = MaterialTheme.typography.labelLarge, maxLines = 1)
@@ -223,7 +245,7 @@ private val TOP = 96.dp
 
 /** The name and Search, and below them the topics as plain words. */
 @Composable
-private fun TubeTop(selected: String, onPick: (Chip) -> Unit, onSubs: () -> Unit, onSwitch: () -> Unit, modifier: Modifier = Modifier, onSearch: () -> Unit) = Column(modifier.height(TOP).background(MaterialTheme.colorScheme.background)) {
+private fun TubeTop(selected: String, onPick: (Chip) -> Unit, onSubs: () -> Unit, onSwitch: () -> Unit, modifier: Modifier = Modifier, back: Modifier = Modifier, onSearch: () -> Unit) = Column(modifier.height(TOP).then(back)) {
     Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(30.dp, 21.dp).background(Red, RoundedCornerShape(6.dp)), Alignment.Center) { app.tubenest.ui.BrandMark(Modifier.size(15.dp)) }
         Text("PlayNKeep", Modifier.weight(1f).padding(start = 6.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -250,9 +272,12 @@ private fun TubeHome(stop: Stop, tube: Tube, scope: CoroutineScope, actions: Act
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset { up = (up + consumed.y).coerceIn(-high, 0f); return Offset.Zero }
         }
     }
-    Box(Modifier.fillMaxSize().clipToBounds().nestedScroll(follow)) {
+    // Continues the light of the page behind it, so that no edge shows.
+    var at by remember { mutableStateOf(Offset.Zero) }
+    val back = if (LocalGlass.current) Modifier.wash { Offset(at.x, at.y + up) } else Modifier.background(MaterialTheme.colorScheme.background)
+    Box(Modifier.fillMaxSize().onGloballyPositioned { at = it.positionInRoot() }.clipToBounds().nestedScroll(follow)) {
         FeedList(feed, stop.list(chip.label), actions, true, shorts, top = TOP, cards = true)
-        TubeTop(chip.label, { stop.chip = it }, onSubs, onSwitch, Modifier.graphicsLayer { translationY = up }, onSearch)
+        TubeTop(chip.label, { stop.chip = it }, onSubs, onSwitch, Modifier.graphicsLayer { translationY = up }, back, onSearch)
     }
 }
 
@@ -268,7 +293,7 @@ fun FeedList(feed: FeedState, list: LazyListState, actions: Actions, wide: Boole
     val pull = rememberPullToRefreshState()
     PullToRefreshBox(pulled, { pulled = true; feed.load(true) }, modifier.fillMaxSize(), pull, indicator = { PullToRefreshDefaults.Indicator(pull, pulled, Modifier.align(Alignment.TopCenter).padding(top = top)) }) {
         val now = feed.feed
-        LazyColumn(Modifier.fillMaxSize().testTag("feed"), list, PaddingValues(top = top, bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxSize().testTag("feed"), list, PaddingValues(top = top, bottom = 24.dp + LocalUnder.current)) {
             when {
                 now != null -> {
                     if (head != null) item("head") { head(now) }
@@ -287,7 +312,7 @@ private fun Results(stop: Stop, query: String, tube: Tube, scope: CoroutineScope
     val feed = stop.feeds.getOrPut(chip?.label.orEmpty()) { FeedState(scope, { tube.search(Site.YOUTUBE, query, chip?.params) }, { tube.more(Site.YOUTUBE, "search", it) }) }
     Row(Modifier.fillMaxWidth().height(48.dp).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Press(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack)
-        Box(Modifier.weight(1f).height(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onEdit).padding(horizontal = 14.dp), Alignment.CenterStart) { Text(query, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        Box(Modifier.weight(1f).height(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant).rim(CircleShape).clickable(onClick = onEdit).padding(horizontal = 14.dp), Alignment.CenterStart) { Text(query, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
     val chips = (stop.feeds[""]?.feed?.chips.orEmpty()).filter { it.label != "Shorts" || shorts }
     if (chips.isNotEmpty()) Chips(chips, chip?.label ?: chips.first().label) { stop.chip = it.takeIf { c -> c.label != chips.first().label } }
@@ -350,7 +375,7 @@ private fun PlaylistPage(stop: Stop, item: Item, tube: Tube, deck: Deck, scope: 
 
 /** Typing or speaking, with earlier searches and suggestions. [entries] shows the songs and artists that already fit, as Music does. */
 @Composable
-fun SearchPage(site: Site, start: String, tube: Tube, mine: Mine, onBack: () -> Unit, entries: (LazyListScope.(List<Item>) -> Unit)? = null, onSearch: (String) -> Unit) = Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+fun SearchPage(site: Site, start: String, tube: Tube, mine: Mine, onBack: () -> Unit, entries: (LazyListScope.(List<Item>) -> Unit)? = null, onSearch: (String) -> Unit) = Column(Modifier.fillMaxSize().then(if (LocalGlass.current) Modifier else Modifier.background(MaterialTheme.colorScheme.background))) {
     var text by remember { mutableStateOf(TextFieldValue(start, TextRange(start.length))) }
     var found by remember { mutableStateOf(emptyList<String>()) }
     var fits by remember { mutableStateOf(emptyList<Item>()) }
@@ -378,7 +403,7 @@ fun SearchPage(site: Site, start: String, tube: Tube, mine: Mine, onBack: () -> 
     // Music has everything in one round bar, YouTube has the arrow and the microphone beside it.
     Row(Modifier.fillMaxWidth().height(if (music) 56.dp else 52.dp).padding(start = if (music) 16.dp else 0.dp, end = if (music) 16.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (!music) Press(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack)
-        Row(Modifier.weight(1f).height(if (music) 48.dp else 38.dp).background(if (music) MINI_BACK else c.surfaceVariant, CircleShape).padding(start = if (music) 0.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).height(if (music) 48.dp else 38.dp).background(if (music && !LocalGlass.current) MINI_BACK else c.surfaceVariant, CircleShape).rim(CircleShape).padding(start = if (music) 0.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
             if (music) Press(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack)
             Box(Modifier.weight(1f), Alignment.CenterStart) {
                 if (text.text.isEmpty()) Text(if (music) "Type to search" else "Search YouTube", color = c.onSurfaceVariant, maxLines = 1)

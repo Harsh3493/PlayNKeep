@@ -34,6 +34,9 @@ data class AppSettings(
     val colors: ColorTheme = ColorTheme.EMBER,
     val largeControls: Boolean = false,
     val glass: Boolean = false,
+    /** Liquid Glass on YouTube's and on YouTube Music's screens. [glass] is for the app's own. */
+    val glassVideo: Boolean = false,
+    val glassMusic: Boolean = false,
     val introDone: Boolean = false,
     val engineCheckedAt: Long = 0,
     val warmedAt: Long = 0,
@@ -63,6 +66,8 @@ class Settings(private val context: Context) {
             colors = ColorTheme.entries.firstOrNull { it.name == p[COLORS] } ?: ColorTheme.EMBER,
             largeControls = p[LARGE] ?: false,
             glass = p[GLASS] ?: false,
+            glassVideo = p[GLASS_VIDEO] ?: false,
+            glassMusic = p[GLASS_MUSIC] ?: false,
             introDone = p[INTRO] ?: false,
             engineCheckedAt = p[ENGINE] ?: 0,
             warmedAt = p[WARMED] ?: 0,
@@ -86,6 +91,8 @@ class Settings(private val context: Context) {
     suspend fun setColors(v: ColorTheme) = set(COLORS, v.name)
     suspend fun setLargeControls(v: Boolean) = set(LARGE, v)
     suspend fun setGlass(v: Boolean) = set(GLASS, v)
+    suspend fun setGlassVideo(v: Boolean) = set(GLASS_VIDEO, v)
+    suspend fun setGlassMusic(v: Boolean) = set(GLASS_MUSIC, v)
     suspend fun setIntroDone(v: Boolean) = set(INTRO, v)
     suspend fun setEngineCheckedAt(v: Long) = set(ENGINE, v)
     suspend fun setWarmedAt(v: Long) = set(WARMED, v)
@@ -113,6 +120,8 @@ class Settings(private val context: Context) {
         val COLORS = stringPreferencesKey("colors")
         val LARGE = booleanPreferencesKey("largeControls")
         val GLASS = booleanPreferencesKey("glass")
+        val GLASS_VIDEO = booleanPreferencesKey("glassVideo")
+        val GLASS_MUSIC = booleanPreferencesKey("glassMusic")
         val INTRO = booleanPreferencesKey("introDone")
         val ENGINE = longPreferencesKey("engineCheckedAt")
         val WARMED = longPreferencesKey("warmedAt")

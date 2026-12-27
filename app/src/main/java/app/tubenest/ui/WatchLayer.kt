@@ -1,5 +1,9 @@
 package app.tubenest.ui
 
+import app.tubenest.ui.tube.barOf
+import app.tubenest.ui.music.SongGlass
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.only
@@ -206,7 +210,9 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
         )
     }
 
-    TubeTheme(dark) {
+    val glass = if (last == Site.MUSIC) s.glassMusic else s.glassVideo
+    val source = rememberGlassSource()
+    CompositionLocalProvider(LocalGlass provides glass) { TubeTheme(dark) {
         // What a camera or Android's buttons at the side take away stays free, except for a video in full screen.
         val aside = if (state.full) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
         BoxWithConstraints(modifier.fillMaxSize().background(if (last == Site.MUSIC || state.full) Color.Black else MaterialTheme.colorScheme.background).then(aside)) {
@@ -217,7 +223,7 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
             val w = constraints.maxWidth.toFloat()
             val h = constraints.maxHeight.toFloat()
             val window = LocalWindowShape.current
-            val bar = when { nav.now.where is Where.Search || window.rail -> 0.dp; last == Site.MUSIC -> MUSIC_BAR; else -> BAR }
+            val bar = when { nav.now.where is Where.Search || window.rail -> 0.dp; else -> barOf(if (last == Site.MUSIC) Site.MUSIC else Site.YOUTUBE, glass) }
             val shape = SongShape(maxWidth, maxHeight, with(density) { top.toDp() }, with(density) { under.toDp() })
             // How far the song's page slides down until it is the small player.
             val songWay = with(density) { h - under - (bar + MUSIC_MINI).toPx() }.coerceAtLeast(1f)
@@ -237,8 +243,8 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
                 }
             }
 
-            if (last == Site.MUSIC) MusicTheme { MusicShell(site != null, musicNav, scope, tube, deck, mine, music, if (q == null) 0.dp else if (song) MUSIC_MINI else 124.dp, { share(Site.MUSIC, it) }, { download(Site.MUSIC, it) }, watch::close, { if (song) state.progress else 1f }, { switch(Site.YOUTUBE) }, { SiteSettings(Site.MUSIC, s) { musicNav.back() } }) { watch.close(); onDownloads() } }
-            else TubeShell(site != null, tubeNav, scope, tube, deck, mine, suggest, actions, !s.hideShorts, { scope.launch { suggest.shorts().let { if (it.isNotEmpty()) { deck.play(Site.YOUTUBE, it); state.open() } } } }, watch::close, { switch(Site.MUSIC) }, { SiteSettings(Site.YOUTUBE, s) { tubeNav.back() } }) { watch.close(); onDownloads() }
+            if (last == Site.MUSIC) MusicTheme { MusicShell(site != null, musicNav, scope, tube, deck, mine, music, if (q == null) 0.dp else if (song) MUSIC_MINI else 124.dp, { share(Site.MUSIC, it) }, { download(Site.MUSIC, it) }, watch::close, { if (song) state.progress else 1f }, { switch(Site.YOUTUBE) }, source, { SiteSettings(Site.MUSIC, s) { musicNav.back() } }) { watch.close(); onDownloads() } }
+            else TubeShell(site != null, tubeNav, scope, tube, deck, mine, suggest, actions, !s.hideShorts, { scope.launch { suggest.shorts().let { if (it.isNotEmpty()) { deck.play(Site.YOUTUBE, it); state.open() } } } }, watch::close, { switch(Site.MUSIC) }, source, { SiteSettings(Site.YOUTUBE, s) { tubeNav.back() } }) { watch.close(); onDownloads() }
             // The one that came last goes first, so these come anew with every new shell.
             key(last) {
                 BackHandler(large) { if (short) deck.close() else state.shrink() }
@@ -267,6 +273,7 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
                 }
             }
             if (q != null && song) MusicTheme {
+                if (site != null && glass) SongGlass(source, state, with(density) { under.toDp() } + bar, songWay)
                 val now by watch.playing.collectAsStateWithLifecycle()
                 val kept by mine.everything(Site.MUSIC).collectAsStateWithLifecycle()
                 SongPage(
@@ -334,7 +341,7 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
             }
             if ((about?.first ?: saving?.first ?: q?.site) == Site.MUSIC) MusicTheme(sheets) else sheets()
         }
-    }
+    } }
     LaunchedEffect(deck.queue == null) { if (deck.queue == null) { state.full = false; state.shrink() } }
 
     // The clock and the battery stay readable: white over Music and over the video's black edge.
@@ -363,7 +370,7 @@ fun Item.link(site: Site): String {
 @Composable
 private fun Mini(watch: Watch, deck: Deck, state: FrameState) {
     val now by watch.playing.collectAsStateWithLifecycle()
-    Box(Modifier.fillMaxSize().testTag("miniPlayer").clickable(onClickLabel = "Open the player") { state.open() }) {
+    Box(Modifier.fillMaxSize().rim(RoundedCornerShape(12.dp)).testTag("miniPlayer").clickable(onClickLabel = "Open the player") { state.open() }) {
         Row(Modifier.fillMaxWidth()) {
             Small(if (now?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (now?.playing == true) "Pause" else "Play") { watch.toggle() }
             Box(Modifier.weight(1f))

@@ -1,5 +1,18 @@
 package app.tubenest.ui.music
 
+import app.tubenest.ui.tube.LocalUnder
+import app.tubenest.ui.tube.GLASS_BAR
+import app.tubenest.ui.tube.FloatingBar
+import app.tubenest.ui.wash
+import app.tubenest.ui.rim
+import app.tubenest.ui.glassSource
+import app.tubenest.ui.LocalGlass
+import app.tubenest.ui.GlassTab
+import app.tubenest.ui.GlassSource
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
 import app.tubenest.ui.tube.SideTab
 import app.tubenest.ui.tube.SideBar
 import app.tubenest.ui.LocalWindowShape
@@ -117,15 +130,19 @@ val MUSIC_MINI = 68.dp
 
 /** YouTube Music's Home, Search and Library, and the pages that open from them. [room] is what the small player covers. */
 @Composable
-fun MusicShell(open: Boolean, nav: Nav, scope: CoroutineScope, tube: Tube, deck: Deck, mine: Mine, actions: MusicActions, room: Dp, onShare: (Item) -> Unit, onDownload: (Item) -> Unit, onLeave: () -> Unit, shrunk: () -> Float, onSwitch: () -> Unit, settings: @Composable () -> Unit, onDownloads: () -> Unit) {
+fun MusicShell(open: Boolean, nav: Nav, scope: CoroutineScope, tube: Tube, deck: Deck, mine: Mine, actions: MusicActions, room: Dp, onShare: (Item) -> Unit, onDownload: (Item) -> Unit, onLeave: () -> Unit, shrunk: () -> Float, onSwitch: () -> Unit, source: GlassSource, settings: @Composable () -> Unit, onDownloads: () -> Unit) {
     val focus = LocalFocusManager.current
     val now = deck.queue?.item?.id
     // Stays composed under the app's own pages, where Back isn't for it.
     BackHandler(open) { if (!nav.back()) onLeave() }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        val stop = nav.now
-        if ((stop.where as? Where.Tab)?.n == 0) Box(Modifier.fillMaxWidth().height(320.dp).background(Brush.verticalGradient(listOf(Color(0xFF4A1230), Color(0xFF240C1C), Color.Black))))
-        val rail = LocalWindowShape.current.rail
+    val glass = LocalGlass.current
+    val stop = nav.now
+    val rail = LocalWindowShape.current.rail
+    val bar = !rail && stop.where !is Where.Search
+    val edge = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    // The same boxes with and without glass, so switching it doesn't throw away where the person is.
+    Box(Modifier.fillMaxSize()) { CompositionLocalProvider(LocalUnder provides if (glass && bar) GLASS_BAR + edge else 0.dp) { Box(if (glass) Modifier.fillMaxSize().glassSource(source).wash() else Modifier.fillMaxSize().background(Color.Black)) {
+        if ((stop.where as? Where.Tab)?.n == 0) Box(Modifier.fillMaxWidth().height(320.dp).background(Brush.verticalGradient(if (glass) listOf(Color(0xFF4A1230), Color(0x0024101C)) else listOf(Color(0xFF4A1230), Color(0xFF240C1C), Color.Black))))
         Row(Modifier.fillMaxSize().statusBarsPadding()) {
             if (rail && stop.where !is Where.Search) SideBar(Color.Transparent) {
                 SideTab(if (nav.tab == 0) Icons.Rounded.Home else Icons.Outlined.Home, "Home", nav.tab == 0) { nav.pick(0) }
@@ -133,7 +150,7 @@ fun MusicShell(open: Boolean, nav: Nav, scope: CoroutineScope, tube: Tube, deck:
                 SideTab(if (nav.tab == 2) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder, "Library", nav.tab == 2) { nav.pick(2) }
             }
             Column(Modifier.weight(1f)) { Box(Modifier.weight(1f)) {
-                val end = PaddingValues(bottom = room + 24.dp)
+                val end = PaddingValues(bottom = room + 24.dp + LocalUnder.current)
                 when (val w = stop.where) {
                     is Where.Tab -> when (w.n) {
                         0 -> MusicHome(stop, tube, mine, scope, now, actions, end, onSwitch) { nav.go(Where.Settings) }
@@ -151,14 +168,18 @@ fun MusicShell(open: Boolean, nav: Nav, scope: CoroutineScope, tube: Tube, deck:
                 }
             }
             // Comes up from below as the large player goes down.
-            if (!rail && stop.where !is Where.Search) Row(Modifier.fillMaxWidth().graphicsLayer { translationY = (1f - shrunk()) * size.height }.background(MINI_BACK).navigationBarsPadding().height(MUSIC_BAR), verticalAlignment = Alignment.CenterVertically) {
+            if (bar && !glass) Row(Modifier.fillMaxWidth().graphicsLayer { translationY = (1f - shrunk()) * size.height }.background(MINI_BACK).navigationBarsPadding().height(MUSIC_BAR), verticalAlignment = Alignment.CenterVertically) {
                 Tab(Icons.Outlined.Home, Icons.Rounded.Home, "Home", nav.tab == 0) { nav.pick(0) }
                 Tab(Icons.Rounded.Search, Icons.Rounded.Search, "Search", nav.tab == 1) { if (nav.tab == 1 && !nav.deep) nav.go(Where.Search("")) else nav.pick(1) }
                 Tab(Icons.Outlined.BookmarkBorder, Icons.Rounded.Bookmark, "Library", nav.tab == 2) { nav.pick(2) }
             } }
         }
+    } }
+        if (bar && glass) FloatingBar(TABS, nav.tab, source, Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = (1f - shrunk()) * size.height }) { if (it == 1 && nav.tab == 1 && !nav.deep) nav.go(Where.Search("")) else nav.pick(it) }
     }
 }
+
+private val TABS = listOf(GlassTab("Home", Icons.Outlined.Home, Icons.Rounded.Home), GlassTab("Search", Icons.Rounded.Search), GlassTab("Library", Icons.Outlined.BookmarkBorder, Icons.Rounded.Bookmark))
 
 @Composable
 private fun RowScope.Tab(icon: ImageVector, on: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) = Column(
@@ -246,7 +267,7 @@ private fun ListenAgain(heard: List<MineItem>, actions: MusicActions) = Column {
 @Composable
 private fun Explore(mine: Mine, actions: MusicActions, end: PaddingValues, onSearch: () -> Unit) = LazyColumn(Modifier.fillMaxSize(), contentPadding = end) {
     item {
-        Row(Modifier.padding(16.dp, 8.dp).fillMaxWidth().height(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(role = Role.Button, onClick = onSearch).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Row(Modifier.padding(16.dp, 8.dp).fillMaxWidth().height(48.dp).clip(CircleShape).background(panel()).rim(CircleShape).clickable(role = Role.Button, onClick = onSearch).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Icon(Icons.Rounded.Search, null)
             Text("Type to search", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
         }
@@ -273,7 +294,7 @@ private fun Explore(mine: Mine, actions: MusicActions, end: PaddingValues, onSea
             ).chunked(if (LocalWindowShape.current.width >= 600.dp) 4 else 2).forEach { some ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     some.forEach { (name, icon, page) ->
-                        Column(Modifier.weight(1f).height(102.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(role = Role.Button) { actions.page(Target(page), name) }.padding(14.dp), Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f).height(102.dp).clip(RoundedCornerShape(12.dp)).background(panel()).rim(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { actions.page(Target(page), name) }.padding(14.dp), Arrangement.SpaceBetween) {
                             Icon(icon, null, Modifier.size(26.dp))
                             Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                         }
@@ -291,7 +312,7 @@ private fun MusicResults(stop: Stop, query: String, tube: Tube, scope: Coroutine
     val feed = if (chip == null) first else stop.feeds.getOrPut(chip.label) { FeedState(scope, { tube.search(Site.MUSIC, query, chip.params) }, { tube.more(Site.MUSIC, "search", it) }) }
     Row(Modifier.fillMaxWidth().height(56.dp).padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Press(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack)
-        Box(Modifier.weight(1f).height(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(onClick = onEdit).padding(horizontal = 16.dp), Alignment.CenterStart) { Text(query, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge) }
+        Box(Modifier.weight(1f).height(40.dp).clip(CircleShape).background(panel()).rim(CircleShape).clickable(onClick = onEdit).padding(horizontal = 16.dp), Alignment.CenterStart) { Text(query, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge) }
     }
     val chips = first.feed?.chips.orEmpty().filter { it.params != null }
     if (chips.isNotEmpty()) Chips(chips, chip?.label, Modifier.padding(horizontal = 4.dp)) { stop.chip = if (it.label == chip?.label) null else it }
@@ -349,7 +370,7 @@ private fun MusicPage(stop: Stop, where: Where.Page, tube: Tube, mine: Mine, dec
 }
 
 @Composable
-private fun Ring(icon: ImageVector, label: String, onClick: () -> Unit) = Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(role = Role.Button, onClick = onClick), Alignment.Center) { Icon(icon, label, Modifier.size(24.dp)) }
+private fun Ring(icon: ImageVector, label: String, onClick: () -> Unit) = Box(Modifier.size(48.dp).clip(CircleShape).background(panel()).rim(CircleShape).clickable(role = Role.Button, onClick = onClick), Alignment.Center) { Icon(icon, label, Modifier.size(24.dp)) }
 
 @Composable
 private fun Library(mine: Mine, actions: MusicActions, end: PaddingValues, onOpen: (MyPage) -> Unit, onSettings: () -> Unit, onDownloads: () -> Unit) {
@@ -386,7 +407,7 @@ private fun Library(mine: Mine, actions: MusicActions, end: PaddingValues, onOpe
 
 @Composable
 private fun Own(icon: ImageVector, name: String, more: String, onClick: () -> Unit) = Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 72.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.size(56.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(4.dp)), Alignment.Center) { Icon(icon, null, Modifier.size(26.dp)) }
+    Box(Modifier.size(56.dp).background(panel(), RoundedCornerShape(4.dp)), Alignment.Center) { Icon(icon, null, Modifier.size(26.dp)) }
     Column(Modifier.padding(start = 16.dp)) {
         Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(more, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)

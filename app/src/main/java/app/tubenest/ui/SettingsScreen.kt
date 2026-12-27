@@ -158,7 +158,7 @@ private fun SettingsList(s: AppSettings, onGuide: (() -> Unit)?, bottom: Padding
             ) { Toggle(s.largeControls, { scope.launch { app.settings.setLargeControls(it) } }) }
             Line()
             Entry(
-                "Liquid Glass", if (Build.VERSION.SDK_INT >= 33) "Clear, floating controls that bend the light behind them" else "Clear, floating controls. Looks simpler on this Android version", Icons.Rounded.WaterDrop,
+                "Liquid Glass", if (Build.VERSION.SDK_INT >= 33) "Clear, floating controls on PlayNKeep's own pages. YouTube and YouTube Music have a switch in their settings" else "Clear, floating controls on PlayNKeep's own pages. Looks simpler on this Android version. YouTube and YouTube Music have a switch in their settings", Icons.Rounded.WaterDrop,
                 Modifier.toggleable(s.glass, null, if (s.glass) null else ripple(), role = Role.Switch) { scope.launch { app.settings.setGlass(it) } },
             ) { Toggle(s.glass, { scope.launch { app.settings.setGlass(it) } }) }
         }
