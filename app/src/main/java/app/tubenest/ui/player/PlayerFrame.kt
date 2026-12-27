@@ -63,6 +63,8 @@ class FrameState(private val scope: CoroutineScope) {
     val moving get() = held || shrink.isRunning || shrink.value > 0f && shrink.value < 1f || aside.value != Offset.Zero
 
     fun open() = settle(false)
+    /** At once, for another video or song than the one that was seen. */
+    fun rest() { full = false; small = true; held = false; scope.launch { shrink.snapTo(1f); aside.snapTo(Offset.Zero) } }
     fun shrink() { full = false; settle(true) }
 
     private fun settle(toSmall: Boolean, velocity: Float = 0f) {

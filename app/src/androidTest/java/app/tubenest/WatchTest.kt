@@ -47,6 +47,7 @@ import app.tubenest.watch.WatchService
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -201,6 +202,33 @@ class WatchTest {
     }
 
     private fun top(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
+
+    @Test fun eachSiteKeepsItsOwnSmallPlayer() {
+        fun paused(site: Site): Boolean { var p = ""; test.runOnMainSync { app.watch.pages[site]!!.web.evaluateJavascript("document.querySelector('video').paused") { p = it } }; until("answers") { p.isNotEmpty() }; return p == "true" }
+        fun show(site: Site) { test.runOnMainSync { app.watch.show(site) }; rule.waitForIdle() }
+        visit(Site.YOUTUBE, LONG)
+        until("video plays") { plays(LONG) }
+        show(Site.MUSIC)
+        until("the video stops") { paused(Site.YOUTUBE) }
+        assertFalse("and isn't shown in Music", tagged("miniPlayer"))
+        assertNull(app.deck.queue)
+        visit(Site.MUSIC, SONG)
+        until("song plays") { plays(SONG) }
+        show(Site.YOUTUBE)
+        until("the song stops") { paused(Site.MUSIC) }
+        assertEquals("YouTube's last is there again", LONG, app.deck.queue?.item?.id)
+        until("small and paused") { tagged("miniPlayer") && app.watch.playing.value.let { it?.id == LONG && !it.playing } }
+        Thread.sleep(1_500)
+        assertEquals("it doesn't start by itself", false, app.watch.playing.value?.playing)
+        rule.onNodeWithContentDescription("Play").performClick()
+        until("goes on") { plays(LONG) }
+        show(Site.MUSIC)
+        assertEquals("Music's last too", SONG, app.deck.queue?.item?.id)
+        test.runOnMainSync { app.deck.close() }
+        assertNull(app.deck.queue)
+        show(Site.YOUTUBE)
+        assertEquals("closing the song leaves the video", LONG, app.deck.queue?.item?.id)
+    }
 
     @Test fun theSmallVideoGoesToAnyCorner() {
         watchLong()

@@ -91,10 +91,12 @@ class Watch(private val app: Context, private val rules: RuleStore) {
     var onGone: (Site) -> Unit = {}
     /** Something can't be played. */
     var onError: (Playing) -> Unit = {}
-    /** Everything was stopped, from wherever. */
-    var onStop: () -> Unit = {}
-    /** What was paused in a page that has ended since. */
-    private var parked: Playing? = null
+    /** What played on a site was stopped, from wherever; null for both sites. */
+    var onStop: (Site?) -> Unit = {}
+    /** A site is opened, or goes on from a notification, so what it played last counts now. */
+    var onTurn: (Site) -> Unit = {}
+    /** What was paused in pages that have ended since. */
+    private val parked = HashMap<Site, Playing>()
 
     private class Question(val page: Page, val call: String, val answer: CompletableDeferred<JSONObject>)
     private val asked = HashMap<Int, Question>()
@@ -115,6 +117,7 @@ class Watch(private val app: Context, private val rules: RuleStore) {
 
     fun show(site: Site) {
         if (site !in pages) create(site)
+        onTurn(site)
         open = site
         arrange()
     }
@@ -145,8 +148,8 @@ class Watch(private val app: Context, private val rules: RuleStore) {
     fun load(site: Site, id: String, atMs: Long = 0) {
         val page = pages[site] ?: create(site) ?: return
         if (page.failed) retry(page) else if (page.stale) renew(page)
-        parked = null
-        pages.values.forEach { if (it !== page && it.loaded != null) { it.run("pause()") } }
+        parked.remove(site)
+        pages.values.forEach { if (it !== page && it.loaded != null) { it.run("hold()") } }
         page.loaded = id
         page.loadedAt = SystemClock.elapsedRealtime()
         page.waiting.removeAll { it.startsWith("load(") }
@@ -165,9 +168,19 @@ class Watch(private val app: Context, private val rules: RuleStore) {
     /** Whose picture is on top. */
     private var front: Site? = null
 
-    fun play() { if (!revive()) now.value?.page.wakeAnd("play()") }
+    fun play() {
+        now.value?.let { if (it.site != front) onTurn(it.site) }
+        if (!revive()) (now.value?.page ?: pages[front]).wakeAnd("play()")
+    }
+    /** To what [site] played last, which waits for Play. The other one stops, also when it is still loading. */
+    fun turn(site: Site) {
+        pages.values.forEach { if (it.site != site && it.loaded != null) it.run("hold()") }
+        front = site
+        settle()
+        arrange()
+    }
     /** Goes on with what was lost with its page, if anything was. */
-    fun revive(): Boolean { val p = parked ?: return false; load(p.site, p.id, p.positionMs); return true }
+    fun revive(): Boolean { val p = parked[front] ?: return false; load(p.site, p.id, p.positionMs); return true }
     fun pause() { now.value?.page?.run("pause()") }
     /** Pauses, and keeps what is still loading from starting, until [release] or until something is asked for again. */
     fun hold() = tell("hold()")
@@ -175,13 +188,16 @@ class Watch(private val app: Context, private val rules: RuleStore) {
     fun toggle() { if (now.value?.playing == true) pause() else play() }
     fun next() = skip(1)
     fun previous() = skip(-1)
-    fun seek(ms: Long) { parked?.let { parked = it.copy(positionMs = ms); settle() }; now.value?.page?.run("seek(${ms / 1000.0})") }
-    fun stop() {
-        pages.values.forEach { it.run("stop()"); it.playing = null; it.awakeUntil = 0; it.loaded = null }
-        parked = null
+    fun seek(ms: Long) { parked[front]?.let { parked[it.site] = it.copy(positionMs = ms); settle() }; now.value?.page?.run("seek(${ms / 1000.0})") }
+    /** What plays now. What the other site played last stays. */
+    fun stop() = stop(now.value?.site ?: front)
+    /** Null for both sites. */
+    fun stop(site: Site?) {
+        pages.values.forEach { if (site == null || it.site == site) { it.run("stop()"); it.playing = null; it.awakeUntil = 0; it.loaded = null } }
+        if (site == null) parked.clear() else parked.remove(site)
         settle()
         arrange()
-        onStop()
+        onStop(site)
     }
 
     /** New ad rules only count for a page that loads anew: now, or before the next video when something plays. */
@@ -201,7 +217,8 @@ class Watch(private val app: Context, private val rules: RuleStore) {
     fun clear() {
         open = null
         front = null
-        parked = null
+        parked.clear()
+        onStop(null)
         pages.values.forEach(::destroy)
         pages = emptyMap()
         settle()
@@ -306,10 +323,10 @@ class Watch(private val app: Context, private val rules: RuleStore) {
         settle()
     }
 
-    /** What plays comes first, then what was playing last. */
+    /** The site that was used last comes first, then what plays, then what was playing last. */
     private fun settle() {
         val all = pages.values.mapNotNull { it.playing }
-        val p = all.firstOrNull { it.playing } ?: parked ?: all.firstOrNull { it.site == now.value?.site } ?: all.firstOrNull()
+        val p = pages[front]?.playing ?: parked[front] ?: all.firstOrNull { it.playing } ?: all.firstOrNull { it.site == now.value?.site } ?: all.firstOrNull()
         val changed = p?.site != now.value?.site || p?.playing != now.value?.playing
         now.value = p
         if (changed) {
@@ -398,7 +415,7 @@ class Watch(private val app: Context, private val rules: RuleStore) {
             pages = pages - page.site
             destroy(page)
             val played = page.loaded != null && !page.paused
-            if (page.loaded != null && front == page.site) parked = page.playing?.copy(playing = false, waiting = false)
+            if (page.loaded != null) page.playing?.let { parked[page.site] = it.copy(playing = false, waiting = false) }
             settle()
             if (open == page.site) show(page.site)
             // What was paused waits for the person.
