@@ -1,0 +1,2 @@
+* PlayNKeep now finds its own new versions: a card on Home, one notification, and Update installs it
+* App update in Settings looks for a new version right away
