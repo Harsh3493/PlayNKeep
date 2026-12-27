@@ -1,0 +1,5 @@
+* Picture-in-picture: leave the app and the video goes on in a small window
+* Background playback can be turned off in YouTube's settings
+* YouTube and YouTube Music each keep their own small player
+* Swipe the small video down to close it
+* New versions are offered in YouTube and Music too
