@@ -3,6 +3,8 @@
 All notable changes, in the format of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
+
+## [1.28.0] - 2026-12-27
 ### Added
 - Picture-in-picture for YouTube: leaving the app while a video plays shows it in a small window over other apps. It can be turned off in YouTube's settings.
 - Background playback, a switch in YouTube's settings. Turned off, a video pauses when the screen goes off or you leave the app.
@@ -87,7 +89,8 @@ All notable changes, in the format of [Keep a Changelog](https://keepachangelog.
 ## [1.17] - 2026-12-26
 First version in this repository: downloads of videos and MP3s, playlists, parts of videos, 5.1 sound, colour themes, Liquid Glass and Android Auto.
 
-[Unreleased]: https://github.com/Harsh3493/PlayNKeep/compare/v1.27.0...HEAD
+[Unreleased]: https://github.com/Harsh3493/PlayNKeep/compare/v1.28.0...HEAD
+[1.28.0]: https://github.com/Harsh3493/PlayNKeep/releases/tag/v1.28.0
 [1.27.0]: https://github.com/Harsh3493/PlayNKeep/releases/tag/v1.27.0
 [1.26.0]: https://github.com/Harsh3493/PlayNKeep/releases/tag/v1.26.0
 [1.25.0]: https://github.com/Harsh3493/PlayNKeep/releases/tag/v1.25.0
