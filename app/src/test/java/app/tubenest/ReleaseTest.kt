@@ -47,4 +47,12 @@ class ReleaseTest {
         assertFalse(Release.newer("1.9.0", "1.26.0"))
         assertFalse(Release.newer("next", "1.26.0"))
     }
+
+    /** GitHub keeps pictures for a while, so a badge that asks for the latest version shows the one before after a release. */
+    @Test fun theReadmeAndTheChangelogNameThisVersion() {
+        val badge = Regex("badge/release-v([0-9.]+)-").find(java.io.File("../README.md").readText())?.groupValues?.get(1)
+        assertEquals("the badge in README.md", BuildConfig.VERSION_NAME, badge)
+        val newest = Regex("(?m)^## \\[([0-9.]+)]").find(java.io.File("../CHANGELOG.md").readText())?.groupValues?.get(1)
+        assertEquals("the newest entry in CHANGELOG.md", BuildConfig.VERSION_NAME, newest)
+    }
 }
