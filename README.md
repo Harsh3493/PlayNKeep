@@ -7,7 +7,7 @@
 **Ad-free YouTube and YouTube Music for Android, with a video and MP3 downloader built in.**<br>
 No ads, no account, no root, no subscription.
 
-[![Latest release](https://img.shields.io/github/v/release/Harsh3493/TubeNest?label=release&color=FF5A3D)](https://github.com/Harsh3493/TubeNest/releases/latest)
+[![Latest release](https://img.shields.io/badge/release-v1.24.0-FF5A3D)](https://github.com/Harsh3493/TubeNest/releases/latest)
 [![CI](https://github.com/Harsh3493/TubeNest/actions/workflows/ci.yml/badge.svg)](https://github.com/Harsh3493/TubeNest/actions/workflows/ci.yml)
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#download)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)

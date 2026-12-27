@@ -3,7 +3,7 @@
 Releases are signed on the maintainer's computer. The key never goes to GitHub, so there is no workflow that builds them.
 
 1. In `app/build.gradle.kts`, raise `versionCode` by one and set `versionName` by [Semantic Versioning](https://semver.org).
-2. In `CHANGELOG.md`, turn Unreleased into the version and its date. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`, at most 500 characters.
+2. In `CHANGELOG.md`, turn Unreleased into the version and its date. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`, at most 500 characters. Set the version in the README's release badge. (It is written by hand because shields.io can't see a private repository. Once this one is public, `https://img.shields.io/github/v/release/Harsh3493/TubeNest` keeps itself up to date.)
 3. Run the unit tests, lint and the whole device suite.
 4. Commit as `chore(release): 1.24.0`, then tag: `git tag -a v1.24.0 -m "TubeNest 1.24.0"`.
 5. `tools/release.sh` writes to `dist/`:
