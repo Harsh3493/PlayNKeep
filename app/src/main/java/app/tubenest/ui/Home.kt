@@ -155,7 +155,7 @@ private fun Hero(onLink: (String) -> Unit, onWatch: (Site) -> Unit, showBrand: B
         if (showBrand) Row(Modifier.padding(bottom = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             BrandTile(40.dp)
             Spacer(Modifier.width(12.dp))
-            Text("TubeNest", style = MaterialTheme.typography.titleLarge)
+            Text("PlayNKeep", style = MaterialTheme.typography.titleLarge)
         }
         Text("Watch it here,\nkeep what you like", style = if (LocalWindowShape.current.short) MaterialTheme.typography.titleLarge else MaterialTheme.typography.displaySmall)
         Spacer(Modifier.height(if (LocalWindowShape.current.short) 10.dp else 18.dp))

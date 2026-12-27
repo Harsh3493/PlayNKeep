@@ -11,7 +11,7 @@ value() { sed -n "s/^$1=//p" keystore/keystore.properties; }
 
 mkdir -p dist
 for abi in arm64-v8a armeabi-v7a x86_64 any; do
-  out=TubeNest-$VERSION-${abi/#any/universal}.apk
+  out=PlayNKeep-$VERSION-${abi/#any/universal}.apk
   ./gradlew :app:assembleRelease -Pabi=$abi --console=plain -q
   cp app/build/outputs/apk/release/app-release.apk dist/$out
   "$SIGN" verify dist/$out
@@ -22,5 +22,5 @@ for abi in arm64-v8a armeabi-v7a x86_64 any; do
       --lineage tools/signing-lineage --v4-signing-enabled false --out dist/old-key/$out dist/$out
   fi
 done
-(cd dist && shasum -a 256 TubeNest-$VERSION-*.apk > SHA256SUMS.txt)
+(cd dist && shasum -a 256 PlayNKeep-$VERSION-*.apk > SHA256SUMS.txt)
 ls -l dist

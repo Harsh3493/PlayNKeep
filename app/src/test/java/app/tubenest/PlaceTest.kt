@@ -32,7 +32,7 @@ class PlaceTest {
         assertEquals("Internal storage", folderLabel("primary:"))
         assertEquals("SD card/Songs", folderLabel("1A2B-3C4D:Songs"))
         assertEquals("SD card", folderLabel("1A2B-3C4D:"))
-        assertEquals("Documents/TubeNest", folderLabel("home:TubeNest"))
+        assertEquals("Documents/PlayNKeep", folderLabel("home:PlayNKeep"))
         assertEquals("Download/Kids", folderLabel("raw:/storage/emulated/0/Download/Kids"))
         assertEquals("msd:42", folderLabel("msd:42"))
     }

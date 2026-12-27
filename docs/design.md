@@ -1,6 +1,6 @@
-# TubeNest design
+# PlayNKeep design
 
-Why TubeNest is built the way it is. It is installed by APK, not from Play. Share a YouTube video to it, pick a quality, get a file.
+Why PlayNKeep is built the way it is. It is installed by APK, not from Play. Share a YouTube video to it, pick a quality, get a file.
 
 ## Decisions
 - **Engine**: yt-dlp through `youtubedl-android` (bundled Python, ffmpeg, QuickJS). Rejected: NewPipeExtractor (no merging/MP3), own extractor (breaks constantly). yt-dlp self-updates every 3 days because YouTube changes often.
@@ -9,9 +9,10 @@ Why TubeNest is built the way it is. It is installed by APK, not from Play. Shar
 - **Playlists** (1.2): read with `--flat-playlist`; every entry becomes a normal queue item with `folder` and `track`. Personal lists and mixes are refused. One notification per playlist, because Android allows 50 per app.
 - **Colour themes** (1.2): `ui/Palettes.kt`; `PaletteTest` checks the contrast of each one in light and dark.
 - **Back** (1.4): `ui/Place.kt` decides where back goes. Every tab is a first page, so back there leaves the app; only a page opened from another page returns to it. `ui/Back.kt` slides pages under the finger at full size, like Android's Settings, and covers dialogs and the share sheet. Android animates leaving the app and the player. Covered by `PlaceTest` and `BackTest`.
-- **Download location** (1.4): a folder from Android's folder picker (`AppSettings.saveTo`), with the same Video and Audio folders inside. If it can't be written, `Publisher` saves to Download/TubeNest. Access to earlier folders is kept so old files still play.
+- **Download location** (1.4): a folder from Android's folder picker (`AppSettings.saveTo`), with the same Video and Audio folders inside. If it can't be written, `Publisher` saves to Download/PlayNKeep. Access to earlier folders is kept so old files still play.
 - **Smoothness** (1.3): each download card listens to its own progress, so the rest of the screen stays still; `baseline-prof.txt` lists the app's own code for ahead-of-time compiling.
-- **Files**: work happens in app-private storage, then the finished file is published through MediaStore to `Download/TubeNest/Video` or `Download/TubeNest/Audio`. No storage permission on Android 10+.
+- **Files**: work happens in app-private storage, then the finished file is published through MediaStore to `Download/PlayNKeep/Video` or `Download/PlayNKeep/Audio`. No storage permission on Android 10+.
+- **Name** (1.25): PlayNKeep, because TubeNest was in use by others. The application ID, the package, the database and stored settings keep the old name, so the app updates in place and keeps its data. New files go to Download/PlayNKeep; earlier ones stay in Download/TubeNest and still play. Moving them was rejected: people may have linked them elsewhere. `xml/files.xml` lists both folders, because up to Android 9 a saved file is remembered by its FileProvider address.
 - **Names**: `Title [1080p].mp4`, `Title [1080p, no sound].mp4`, `Title [320kbps].mp3`; illegal characters removed, length capped by UTF-8 bytes, duplicates get ` (1)`.
 - **Video**: H.264 preferred, then VP9, then AV1; always MP4 with AAC so ordinary players and head units open it.
 - **Queue**: Room is the source of truth, live progress stays in memory. Max parallel 1-6, default 3. Pause keeps partial data.
@@ -43,7 +44,7 @@ Why TubeNest is built the way it is. It is installed by APK, not from Play. Shar
 - **The service that comes back** (1.21): media3 can ask for the foreground again after `WatchService` has stopped, when a notification was still being made. A service that never saw anything play therefore doesn't stop itself; `MediaSessionService` does it safely. Otherwise Android ends the app. Covered by `WatchTest.aServiceThatComesBackTooLateDoesNotEndTheApp`.
 - **The half-open queue** (1.22): the song's sheet rests at 40 % too. There the list only scrolls and the handle moves the sheet, as in YouTube Music. The cover is masked, not painted over, so the page's own colours show through it. The filter buttons are `Tune`s from the `next` answer.
 - **Settings of each site** (1.23): `SiteSettings` opens from You (YouTube) and from the gear in Music. Pausing a history is kept in the settings and read by `Mine`, which then stops adding. The app's own settings only say what opens first (`StartAt`, applied by `MainActivity.begin` for every visit: a start, a return after leaving with Back, and a tap on the app's icon, but not a return from the folder picker or the recent apps; covered by `StartTest`).
-- **From one site to the other** (1.23): the button at the top of each Home goes to the other's Home. There is no way back between them: Back leads to TubeNest's own Home.
+- **From one site to the other** (1.23): the button at the top of each Home goes to the other's Home. There is no way back between them: Back leads to PlayNKeep's own Home.
 - **Suggestions in Music** (1.23): two suggestions, five songs, the other suggestions, as in the original. They are asked for without the visitor's ID (`stranger` in `bridge.js`): some visitors always get an empty answer, and everybody gets one now and then. When there is still none, YouTube's suggestions are shown.
 - **Queue** (1.19): `tube/Deck.kt` knows what comes next; the page only ever knows one video. Up next waits 7 s while the player is in sight, and starts at once otherwise. The rest of a long list is fetched while its first part plays. Mixes have no page of their own, so their videos come from the `next` request. Something that can't be played is passed, up to three in a row. Repeat all adds no similar songs.
 - **Lost pages and new ad rules** (1.19): when Android ends the hidden page, what was playing goes on and what was paused waits for Play. New ad rules reload an idle page at once and a busy one before its next video.

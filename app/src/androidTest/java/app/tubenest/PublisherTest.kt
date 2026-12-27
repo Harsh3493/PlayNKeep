@@ -1,5 +1,7 @@
 package app.tubenest
 
+import android.os.Environment
+import androidx.core.content.FileProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.tubenest.data.DownloadItem
@@ -32,5 +34,15 @@ class PublisherTest {
             file.parentFile!!.deleteRecursively()
         }
         assertFalse(publisher.exists(saved.uri.toString()))
+    }
+
+    /** Up to Android 9 a download is remembered by this address, and the app was called TubeNest until 1.24. */
+    @Suppress("DEPRECATION")
+    @Test fun filesSavedUnderTheOldNameKeepTheirAddress() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        fun address(path: String) = FileProvider.getUriForFile(context, "${context.packageName}.files", File(downloads, path)).toString()
+        assertEquals("content://${context.packageName}.files/downloads/Video/a.mp4", address("TubeNest/Video/a.mp4"))
+        assertEquals("content://${context.packageName}.files/saved/Video/a.mp4", address("${Publisher.ROOT}/Video/a.mp4"))
     }
 }

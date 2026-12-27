@@ -28,7 +28,7 @@ sealed interface Outcome {
 }
 
 /**
- * Everything TubeNest puts in the notification shade. Progress belongs to [DownloadService] and lives only as long as
+ * Everything PlayNKeep puts in the notification shade. Progress belongs to [DownloadService] and lives only as long as
  * something runs. How a download ended is reported from here, so it still arrives when the service is already gone.
  */
 class Notices(private val context: Context) {
@@ -89,7 +89,7 @@ class Notices(private val context: Context) {
         clear(items.map { it.id })
         val single = items.singleOrNull()
         if (single != null) nm.notify(single.outcomeId, base(STOPPED).setContentTitle(single.title).apply { one(single) }.build())
-        else nm.notify(SEVERAL, base(STOPPED).setContentTitle("${items.size} downloads $word").apply { if (word == "cancelled") setTimeoutAfter(CANCELLED_MS) else setContentText("Open TubeNest to resume them") }.build())
+        else nm.notify(SEVERAL, base(STOPPED).setContentTitle("${items.size} downloads $word").apply { if (word == "cancelled") setTimeoutAfter(CANCELLED_MS) else setContentText("Open PlayNKeep to resume them") }.build())
     }
 
     /** One notification for the whole playlist, silent until the last file. Android allows only 50 per app. */

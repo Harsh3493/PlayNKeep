@@ -70,10 +70,10 @@ import kotlin.math.absoluteValue
 private class Page(val title: String, val body: String, val art: @Composable () -> Unit)
 
 private val pages = listOf(
-    Page("Keep the videos you like", "TubeNest saves YouTube videos and songs to your phone, so they play without internet.") { DropArt() },
-    Page("Share it straight from YouTube", "Under any video tap Share, then pick TubeNest. You can also copy a link and paste it here.") { ShareArt() },
+    Page("Keep the videos you like", "PlayNKeep saves YouTube videos and songs to your phone, so they play without internet.") { DropArt() },
+    Page("Share it straight from YouTube", "Under any video tap Share, then pick PlayNKeep. You can also copy a link and paste it here.") { ShareArt() },
     Page("Choose exactly what you get", "Any quality from 4K down to 144p, with or without sound. Or only the music, as an MP3.") { QualityArt() },
-    Page("Carry on, it downloads by itself", "Progress shows in your notifications. Files land in Download/TubeNest, or in a folder you choose in Settings.") { ProgressArt() },
+    Page("Carry on, it downloads by itself", "Progress shows in your notifications. Files land in Download/PlayNKeep, or in a folder you choose in Settings.") { ProgressArt() },
 )
 
 @Composable

@@ -240,7 +240,7 @@ class WatchTest {
         until("suggestions and songs") { shows("Edit tum hi ho") && tagged("song") }
         back(); back()
         back()
-        until("Back leads to TubeNest, not to YouTube") { app.watch.open == null }
+        until("Back leads to PlayNKeep, not to YouTube") { app.watch.open == null }
     }
 
     @Test fun twoTapsOnTheCoverSkip() {

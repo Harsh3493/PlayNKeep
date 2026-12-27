@@ -2,7 +2,7 @@
 
 <!-- Maintainers: keep this under 100 lines. Add a line when the same mistake happens twice; remove it when the cause is fixed. -->
 
-TubeNest is an Android app (Kotlin, Jetpack Compose) that plays YouTube and YouTube Music without ads and downloads videos and MP3s. One module, `:app`. No account and no server of our own.
+PlayNKeep is an Android app (Kotlin, Jetpack Compose) that plays YouTube and YouTube Music without ads and downloads videos and MP3s. One module, `:app`. No account and no server of our own.
 
 ## Commands
 - Build: `./gradlew :app:assembleDebug`. It becomes `app.tubenest.debug`, beside the real app.
@@ -20,6 +20,7 @@ TubeNest is an Android app (Kotlin, Jetpack Compose) that plays YouTube and YouT
 - `CHANGELOG.md` has a line under Unreleased for whatever a user would notice.
 
 ## Boundaries
+- The app was called TubeNest until 1.24. The application ID, the package, `tubenest.db` and `StartAt.TUBENEST` keep that name: changing one makes it a different app or loses what people saved.
 - `keystore/` holds the signing key and its passwords. Leave it out of commits, logs and answers; builds without it are unsigned and that is fine for development.
 - Don't edit `app/engine/` by hand. Change `tools/pack-engine.py` and run it.
 - Ad rules in `core/AdRules.kt` are data for four known functions. Keep refusing lines that carry code or text instead of adding a way to run them.

@@ -55,9 +55,9 @@ class StartTest {
     }
     private fun tapIcon() = app.startActivity(app.packageManager.getLaunchIntentForPackage(app.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
-    @Test fun backLeadsToTubeNestThenOutAndTheNextVisitStartsInMusicAgain() {
+    @Test fun backLeadsToPlayNKeepThenOutAndTheNextVisitStartsInMusicAgain() {
         back()
-        until("TubeNest's own Home") { app.watch.open == null }
+        until("PlayNKeep's own Home") { app.watch.open == null }
         assertEquals("still in the app", Lifecycle.State.RESUMED, screen.state)
         back()
         away()
@@ -67,7 +67,7 @@ class StartTest {
 
     @Test fun theIconStartsInMusicAgainAlsoAfterTheHomeKey() {
         back()
-        until("TubeNest's own Home") { app.watch.open == null }
+        until("PlayNKeep's own Home") { app.watch.open == null }
         screen.onActivity { it.moveTaskToBack(true) }
         away()
         tapIcon()
@@ -76,7 +76,7 @@ class StartTest {
 
     @Test fun comingBackFromAnotherScreenChangesNothing() {
         back()
-        until("TubeNest's own Home") { app.watch.open == null }
+        until("PlayNKeep's own Home") { app.watch.open == null }
         screen.moveToState(Lifecycle.State.CREATED) // such as Android's folder picker
         screen.moveToState(Lifecycle.State.RESUMED)
         Thread.sleep(1_000)

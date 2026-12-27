@@ -123,7 +123,7 @@ private fun SettingsList(s: AppSettings, onGuide: (() -> Unit)?, bottom: Padding
         Group {
             Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
                 Segmented(StartAt.entries, s.startAt, { it.label }, { scope.launch { app.settings.setStartAt(it) } }, Modifier.fillMaxWidth())
-                Text(when (s.startAt) { StartAt.TUBENEST -> "TubeNest starts with its own Home."; StartAt.YOUTUBE -> "TubeNest starts in YouTube. Back leads to its own Home."; StartAt.MUSIC -> "TubeNest starts in YouTube Music. Back leads to its own Home." }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(when (s.startAt) { StartAt.TUBENEST -> "PlayNKeep starts with its own Home."; StartAt.YOUTUBE -> "PlayNKeep starts in YouTube. Back leads to its own Home."; StartAt.MUSIC -> "PlayNKeep starts in YouTube Music. Back leads to its own Home." }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -181,17 +181,17 @@ private fun SettingsList(s: AppSettings, onGuide: (() -> Unit)?, bottom: Padding
         Heading("Help")
         Group {
             if (onGuide != null) {
-                Entry("App guide", "Everything TubeNest can do", Icons.AutoMirrored.Rounded.MenuBook, Modifier.pressable(RoundedCornerShape(0.dp), onClick = onGuide)) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }
+                Entry("App guide", "Everything PlayNKeep can do", Icons.AutoMirrored.Rounded.MenuBook, Modifier.pressable(RoundedCornerShape(0.dp), onClick = onGuide)) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }
                 Line()
             }
             Entry("Show the intro again", null, Icons.Rounded.Slideshow, Modifier.pressable(RoundedCornerShape(0.dp)) { scope.launch { app.settings.setIntroDone(false) } }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }
         }
-        Text("TubeNest ${BuildConfig.VERSION_NAME}", Modifier.padding(4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("PlayNKeep ${BuildConfig.VERSION_NAME}", Modifier.padding(4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 /** Where the picker opens at first. It would otherwise start in a folder Android doesn't allow. */
-private val defaultFolder = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download/TubeNest")
+private val defaultFolder = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download/PlayNKeep")
 
 /** Files already saved stay where they are, and stay playable, because access to earlier folders is kept. */
 @Composable
@@ -208,9 +208,9 @@ private fun SaveTo(chosen: String?) {
         }
     }
     val body = when {
-        noPicker -> "This device has no folder picker, so files stay in Download/TubeNest"
-        chosen == null -> "Download/TubeNest. Tap to choose another folder"
-        !usable -> "Can't reach ${label ?: "this folder"}, so files go to Download/TubeNest. Tap to choose again"
+        noPicker -> "This device has no folder picker, so files stay in Download/PlayNKeep"
+        chosen == null -> "Download/PlayNKeep. Tap to choose another folder"
+        !usable -> "Can't reach ${label ?: "this folder"}, so files go to Download/PlayNKeep. Tap to choose again"
         else -> label ?: "The folder you chose"
     }
     Entry("Download location", body, Icons.Rounded.Folder, Modifier.pressable(RoundedCornerShape(0.dp)) {
@@ -287,13 +287,13 @@ private fun <T> Pick(title: String, body: String, icon: ImageVector, options: Li
 private class Topic(val icon: ImageVector, val title: String, val body: String)
 
 private val topics = listOf(
-    Topic(Icons.Rounded.SmartDisplay, "YouTube and Music in TubeNest", "Tap YouTube or YouTube Music on Home. No account is needed. Play something, then tap Download under the video, or above the time bar of a song. While music plays small, a floating Download button does the same. Hold it and move it if it is in the way.\n\nThe Music and YouTube buttons at the top lead from one to the other. In Settings, choose which of them TubeNest opens first.\n\nThe sound goes on when you leave, open another app or lock the phone. Stop it with the cross in the bar at the bottom of TubeNest."),
+    Topic(Icons.Rounded.SmartDisplay, "YouTube and Music in PlayNKeep", "Tap YouTube or YouTube Music on Home. No account is needed. Play something, then tap Download under the video, or above the time bar of a song. While music plays small, a floating Download button does the same. Hold it and move it if it is in the way.\n\nThe Music and YouTube buttons at the top lead from one to the other. In Settings, choose which of them PlayNKeep opens first.\n\nThe sound goes on when you leave, open another app or lock the phone. Stop it with the cross in the bar at the bottom of PlayNKeep."),
     Topic(Icons.Rounded.Swipe, "Moving around in the player", "Swipe the video down to make it small and keep searching. Tap it to make it large again, or swipe it away to close it. Swipe up, or turn the phone, for the full screen.\n\nDouble tap the left or right side to skip 10 seconds. Hold a finger on the video for double speed. The gear on the video has quality, speed, captions and a sleep timer.\n\nIn YouTube Music, swipe the cover sideways for the next song and up for what comes next. Double tapping the cover skips 10 seconds, too."),
     Topic(Icons.Rounded.Settings, "Settings of YouTube and Music", "Each has its own. In YouTube open You and tap the gear, in YouTube Music tap the gear at the top. There you can pause or clear the watch history and the search history, hide Shorts and turn off the floating Download button."),
     Topic(Icons.Rounded.Subscriptions, "Subscriptions, likes and playlists", "Subscribe, Like and Save work without an account and stay on this phone. Find them under You in YouTube and under Library in YouTube Music. Home suggests videos from what was watched here. Comments can be read, not written."),
-    Topic(Icons.Rounded.Block, "If ads come back", "YouTube changes often. In the settings of YouTube or YouTube Music, tap Update ad rules, then close and open the video again. If that doesn't help, a newer TubeNest is needed."),
-    Topic(Icons.Rounded.Share, "Download from the YouTube app", "Open a video in YouTube, tap Share and pick TubeNest. If you don't see it, tap More at the end of the row. The quality list opens over YouTube, and you can keep watching after you tap Download."),
-    Topic(Icons.Rounded.TouchApp, "Download with a link", "Copy a video's link, open TubeNest and tap Paste link. Normal videos and Shorts both work."),
+    Topic(Icons.Rounded.Block, "If ads come back", "YouTube changes often. In the settings of YouTube or YouTube Music, tap Update ad rules, then close and open the video again. If that doesn't help, a newer PlayNKeep is needed."),
+    Topic(Icons.Rounded.Share, "Download from the YouTube app", "Open a video in YouTube, tap Share and pick PlayNKeep. If you don't see it, tap More at the end of the row. The quality list opens over YouTube, and you can keep watching after you tap Download."),
+    Topic(Icons.Rounded.TouchApp, "Download with a link", "Copy a video's link, open PlayNKeep and tap Paste link. Normal videos and Shorts both work."),
     Topic(Icons.AutoMirrored.Rounded.PlaylistPlay, "Whole playlists and albums", "Share a playlist from YouTube or YouTube Music, pick one quality and untick what you don't want. When you share a video from inside a playlist, tap Get the whole playlist. The files go in their own folder, numbered in the playlist's order. Watch later, Liked and endless mixes can't be downloaded."),
     Topic(Icons.Rounded.HighQuality, "Choose a video quality", "Tap Download as soon as the list opens, or wait a few seconds to see the size of every quality the video really has, from 4K down to 144p. If it doesn't have the one you picked, you get the next lower one."),
     Topic(Icons.AutoMirrored.Rounded.VolumeOff, "Video without sound", "In the Video tab pick No sound to save only the picture."),
@@ -303,8 +303,8 @@ private val topics = listOf(
     Topic(Icons.Rounded.Notifications, "Follow the progress", "Each download has its own notification with percent, speed and time left. When it ends, a notification tells you if it is complete, failed, paused or cancelled. The same is shown on Home and in Downloads."),
     Topic(Icons.Rounded.Pause, "Pause, resume and try again", "Pause from the app or the notification. Resume continues from where it stopped. If the internet drops, tap the retry button."),
     Topic(Icons.Rounded.SwapVert, "Several downloads at once", "Three run together by default and the rest wait their turn. Change this from 1 to 6 under Parallel downloads."),
-    Topic(Icons.Rounded.Folder, "Find your files", "Open your file manager and go to Download, then TubeNest. Videos are in Video, music is in Audio. File names contain the title and the quality.\n\nTo save somewhere else, such as an SD card, tap Download location in Settings and choose a folder. Android doesn't allow the Download folder itself, but any folder inside it works. Files you already have stay where they are.\n\nIf you delete a file in another app, it also disappears from TubeNest. Restore it from the trash and it comes back."),
-    Topic(Icons.Rounded.DirectionsCar, "In the car", "Android Auto: your MP3s appear under TubeNest. Because this app isn't from the Play Store, first open Android Auto settings on the phone, tap the version 10 times, open Developer settings and turn on Unknown sources.\n\nAndroid car screen: install the same app file on it. Turn on Larger controls if buttons feel small."),
+    Topic(Icons.Rounded.Folder, "Find your files", "Open your file manager and go to Download, then PlayNKeep. Videos are in Video, music is in Audio. File names contain the title and the quality.\n\nTo save somewhere else, such as an SD card, tap Download location in Settings and choose a folder. Android doesn't allow the Download folder itself, but any folder inside it works. Files you already have stay where they are.\n\nIf you delete a file in another app, it also disappears from PlayNKeep. Restore it from the trash and it comes back."),
+    Topic(Icons.Rounded.DirectionsCar, "In the car", "Android Auto: your MP3s appear under PlayNKeep. Because this app isn't from the Play Store, first open Android Auto settings on the phone, tap the version 10 times, open Developer settings and turn on Unknown sources.\n\nAndroid car screen: install the same app file on it. Turn on Larger controls if buttons feel small."),
     Topic(Icons.Rounded.Palette, "Change the colours", "In Settings, under Look, choose light or dark and a colour theme. Wallpaper takes the colours from your wallpaper on Android 12 and newer."),
     Topic(Icons.Rounded.Devices, "Tablets, foldables and split screen", "The layout rearranges itself when you rotate, unfold or share the screen with another app."),
     Topic(Icons.Rounded.Autorenew, "If downloads stop working", "YouTube changes often. Tap Update under Download engine in Settings, then try again. Private, members-only and live videos can't be downloaded."),

@@ -195,7 +195,7 @@ private fun MusicHome(stop: Stop, tube: Tube, mine: Mine, scope: CoroutineScope,
     val chip = stop.chip
     val feed = if (chip == null) first else stop.feeds.getOrPut(chip.label) { FeedState(scope, { tube.page(Site.MUSIC, HOME, chip.params) }, { tube.more(Site.MUSIC, "browse", it) }) }
     Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(28.dp).background(app.tubenest.ui.tube.Red, CircleShape).semantics { contentDescription = "TubeNest Music" }, Alignment.Center) { app.tubenest.ui.BrandMark(Modifier.size(17.dp)) }
+        Box(Modifier.size(28.dp).background(app.tubenest.ui.tube.Red, CircleShape).semantics { contentDescription = "PlayNKeep Music" }, Alignment.Center) { app.tubenest.ui.BrandMark(Modifier.size(17.dp)) }
         Spacer(Modifier.weight(1f))
         SwitchTo(Site.YOUTUBE, onSwitch)
         Press(Icons.Outlined.Settings, "YouTube Music settings", onClick = onSettings)
