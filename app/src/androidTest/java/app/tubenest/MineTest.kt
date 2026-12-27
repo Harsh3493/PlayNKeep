@@ -11,8 +11,9 @@ import app.tubenest.tube.What
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -29,7 +30,8 @@ class MineTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mine = Mine(db.mine(), scope)
 
-    @After fun close() { scope.cancel(); db.close() }
+    /** Reads that were cancelled have to end first, or they find the database closed. */
+    @After fun close() { runBlocking { scope.coroutineContext.job.cancelAndJoin() }; db.close() }
 
     private fun video(id: String) = Item(What.VIDEO, id, "Video $id")
     private fun ids(list: Long, site: Site = Site.YOUTUBE, check: (List<String>) -> Boolean): List<String> = runBlocking { withTimeout(5_000) { mine.of(list, site).first { l -> check(l.map { it.id }) } } }.map { it.id }
