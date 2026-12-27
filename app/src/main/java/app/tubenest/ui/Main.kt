@@ -5,6 +5,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.derivedStateOf
@@ -30,7 +31,7 @@ import kotlinx.coroutines.flow.map
 
 /** The app's own pages, with YouTube over or under them. */
 @Composable
-fun Main(watch: Watch, s: AppSettings, player: PlayerState, onLeave: () -> Unit = {}, onLink: (String) -> Unit) {
+fun Main(watch: Watch, s: AppSettings, player: PlayerState, onLeave: () -> Unit = {}, toUpdate: Boolean = false, onUpdateSeen: () -> Unit = {}, onLink: (String) -> Unit) {
     val site = watch.open
     var place by rememberSaveable { mutableStateOf(Place()) }
     val activity = LocalActivity.current
@@ -41,6 +42,8 @@ fun Main(watch: Watch, s: AppSettings, player: PlayerState, onLeave: () -> Unit 
     BackHandler(plays || s.startAt != StartAt.TUBENEST) { onLeave(); activity?.moveTaskToBack(true) }
     val app = App.of(LocalContext.current)
     val frame = rememberFrameState()
+    // From the notification: Home has the card, also when "Later" was tapped before.
+    LaunchedEffect(toUpdate) { if (toUpdate) { app.settings.setUpdateLater(0); place = Place(); watch.close(); onUpdateSeen() } }
     Box(Modifier.fillMaxSize()) {
         // Untouched while YouTube is over it, so everything is where it was afterwards.
         Box(Modifier.zIndex(1f).fillMaxSize().then(if (site == null) Modifier.wash().pointerInput(Unit) {} else Modifier.alpha(0f).clearAndSetSemantics {})) {

@@ -78,6 +78,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.tubenest.update.Step
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import android.content.Intent
 import android.net.Uri
@@ -160,6 +163,15 @@ private fun SettingsList(s: AppSettings, onGuide: (() -> Unit)?, bottom: Padding
             ) { Toggle(s.glass, { scope.launch { app.settings.setGlass(it) } }) }
         }
 
+        Heading("App update")
+        Group {
+            val u by app.updater.state.collectAsStateWithLifecycle()
+            Entry("PlayNKeep ${BuildConfig.VERSION_NAME}", u.line(s.updateCheckedAt), Icons.Rounded.SystemUpdate) {
+                if (u.release != null) UpdateButton(u)
+                else QuietButton(if (u.step == Step.CHECKING) "Checking" else "Check", { app.scope.launch { app.updater.check(force = true) } }, enabled = u.step != Step.CHECKING)
+            }
+        }
+
         Heading("Download engine")
         Group {
             Entry("yt-dlp $version", note ?: "Refreshes itself every few days. Update it here if downloads stop working.", Icons.Rounded.Autorenew) {
@@ -186,7 +198,6 @@ private fun SettingsList(s: AppSettings, onGuide: (() -> Unit)?, bottom: Padding
             }
             Entry("Show the intro again", null, Icons.Rounded.Slideshow, Modifier.pressable(RoundedCornerShape(0.dp)) { scope.launch { app.settings.setIntroDone(false) } }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }
         }
-        Text("PlayNKeep ${BuildConfig.VERSION_NAME}", Modifier.padding(4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -291,7 +302,7 @@ private val topics = listOf(
     Topic(Icons.Rounded.Swipe, "Moving around in the player", "Swipe the video down to make it small and keep searching. Tap it to make it large again, or swipe it away to close it. Swipe up, or turn the phone, for the full screen.\n\nDouble tap the left or right side to skip 10 seconds. Hold a finger on the video for double speed. The gear on the video has quality, speed, captions and a sleep timer.\n\nIn YouTube Music, swipe the cover sideways for the next song and up for what comes next. Double tapping the cover skips 10 seconds, too."),
     Topic(Icons.Rounded.Settings, "Settings of YouTube and Music", "Each has its own. In YouTube open You and tap the gear, in YouTube Music tap the gear at the top. There you can pause or clear the watch history and the search history, hide Shorts and turn off the floating Download button."),
     Topic(Icons.Rounded.Subscriptions, "Subscriptions, likes and playlists", "Subscribe, Like and Save work without an account and stay on this phone. Find them under You in YouTube and under Library in YouTube Music. Home suggests videos from what was watched here. Comments can be read, not written."),
-    Topic(Icons.Rounded.Block, "If ads come back", "YouTube changes often. In the settings of YouTube or YouTube Music, tap Update ad rules, then close and open the video again. If that doesn't help, a newer PlayNKeep is needed."),
+    Topic(Icons.Rounded.Block, "If ads come back", "YouTube changes often. In the settings of YouTube or YouTube Music, tap Update ad rules, then close and open the video again. If that doesn't help, look for a newer PlayNKeep under App update in Settings."),
     Topic(Icons.Rounded.Share, "Download from the YouTube app", "Open a video in YouTube, tap Share and pick PlayNKeep. If you don't see it, tap More at the end of the row. The quality list opens over YouTube, and you can keep watching after you tap Download."),
     Topic(Icons.Rounded.TouchApp, "Download with a link", "Copy a video's link, open PlayNKeep and tap Paste link. Normal videos and Shorts both work."),
     Topic(Icons.AutoMirrored.Rounded.PlaylistPlay, "Whole playlists and albums", "Share a playlist from YouTube or YouTube Music, pick one quality and untick what you don't want. When you share a video from inside a playlist, tap Get the whole playlist. The files go in their own folder, numbered in the playlist's order. Watch later, Liked and endless mixes can't be downloaded."),
@@ -307,6 +318,7 @@ private val topics = listOf(
     Topic(Icons.Rounded.DirectionsCar, "In the car", "Android Auto: your MP3s appear under PlayNKeep. Because this app isn't from the Play Store, first open Android Auto settings on the phone, tap the version 10 times, open Developer settings and turn on Unknown sources.\n\nAndroid car screen: install the same app file on it. Turn on Larger controls if buttons feel small."),
     Topic(Icons.Rounded.Palette, "Change the colours", "In Settings, under Look, choose light or dark and a colour theme. Wallpaper takes the colours from your wallpaper on Android 12 and newer."),
     Topic(Icons.Rounded.Devices, "Tablets, foldables and split screen", "The layout rearranges itself when you rotate, unfold or share the screen with another app."),
+    Topic(Icons.Rounded.SystemUpdate, "New versions of PlayNKeep", "PlayNKeep looks for a new version once a day and shows it on Home. Tap Update. It downloads the right file, and Android asks before it installs it. The first time, Android also asks you to allow PlayNKeep to install apps. Your downloads, playlists and settings stay.\n\nTo look right away, tap Check under App update in Settings."),
     Topic(Icons.Rounded.Autorenew, "If downloads stop working", "YouTube changes often. Tap Update under Download engine in Settings, then try again. Private, members-only and live videos can't be downloaded."),
 )
 

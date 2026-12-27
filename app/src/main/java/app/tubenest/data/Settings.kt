@@ -47,6 +47,10 @@ data class AppSettings(
     val paused: Set<String> = emptySet(),
     val hideShorts: Boolean = true,
     val rulesCheckedAt: Long = 0,
+    /** When GitHub was last asked for a new version, the version a notification told about, and until when Home leaves it out. */
+    val updateCheckedAt: Long = 0,
+    val updateTold: String = "",
+    val updateLater: Long = 0,
 )
 
 class Settings(private val context: Context) {
@@ -69,6 +73,9 @@ class Settings(private val context: Context) {
             paused = p[PAUSED] ?: emptySet(),
             hideShorts = p[NO_SHORTS] ?: true,
             rulesCheckedAt = p[RULES] ?: 0,
+            updateCheckedAt = p[UPDATE_CHECKED] ?: 0,
+            updateTold = p[UPDATE_TOLD] ?: "",
+            updateLater = p[UPDATE_LATER] ?: 0,
         )
     }
 
@@ -88,6 +95,9 @@ class Settings(private val context: Context) {
     suspend fun setPaused(key: String, on: Boolean) { context.store.edit { val now = it[PAUSED] ?: emptySet(); it[PAUSED] = if (on) now + key else now - key } }
     suspend fun setHideShorts(v: Boolean) = set(NO_SHORTS, v)
     suspend fun setRulesCheckedAt(v: Long) = set(RULES, v)
+    suspend fun setUpdateCheckedAt(v: Long) = set(UPDATE_CHECKED, v)
+    suspend fun setUpdateTold(v: String) = set(UPDATE_TOLD, v)
+    suspend fun setUpdateLater(v: Long) = set(UPDATE_LATER, v)
 
     suspend fun setSaveTo(v: String?) { context.store.edit { if (v == null) it.remove(SAVE_TO) else it[SAVE_TO] = v } }
 
@@ -113,5 +123,8 @@ class Settings(private val context: Context) {
         val PAUSED = stringSetPreferencesKey("paused")
         val NO_SHORTS = booleanPreferencesKey("hideShorts")
         val RULES = longPreferencesKey("rulesCheckedAt")
+        val UPDATE_CHECKED = longPreferencesKey("updateCheckedAt")
+        val UPDATE_TOLD = stringPreferencesKey("updateTold")
+        val UPDATE_LATER = longPreferencesKey("updateLater")
     }
 }

@@ -108,7 +108,7 @@ fun Shell(settings: AppSettings, player: PlayerState, place: Place, onPlace: (Pl
             holder.SaveableStateProvider(p) {
                 val list = items.orEmpty()
                 when (p) {
-                    0 -> Home(list, player.controller, onLink, app.watch::show, { onPlace(Place(Screen.LIBRARY, from = Screen.HOME)) }, { onPlace(Place(Screen.SETTINGS, guide = true, from = Screen.HOME)) }, pad)
+                    0 -> Home(settings, list, player.controller, onLink, app.watch::show, { onPlace(Place(Screen.LIBRARY, from = Screen.HOME)) }, { onPlace(Place(Screen.SETTINGS, guide = true, from = Screen.HOME)) }, pad)
                     1 -> Library(list, player.controller, pad)
                     2 -> SettingsScreen(settings, { onPlace(Place(Screen.SETTINGS, guide = true)) }, pad)
                     else -> Guide({ back?.onBackPressed() }, pad)

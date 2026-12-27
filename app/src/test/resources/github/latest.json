@@ -1,0 +1,51 @@
+{
+ "html_url": "https://github.com/Harsh3493/PlayNKeep/releases/tag/v1.25.0",
+ "tag_name": "v1.25.0",
+ "name": "PlayNKeep 1.25.0",
+ "draft": false,
+ "prerelease": false,
+ "published_at": "2026-12-27T11:08:20Z",
+ "body": "**TubeNest is now called PlayNKeep.** Install it over TubeNest: your downloads, playlists, likes and settings stay.\n\n### Changed\n- New name in the app and on GitHub. The logo is the same\n- New downloads go to `Download/PlayNKeep`. Earlier ones stay in `Download/TubeNest` and still play in the app. A folder you chose yourself stays as it is\n\n### Which file?\n| File | For |\n|---|---|\n| `arm64-v8a` | **Most phones and tablets.** Take this one if you aren't sure |\n| `armeabi-v7a` | Old 32-bit phones and many Android car screens |\n| `x86_64` | Emulators and Chromebooks |\n| `universal` | Works everywhere, but is more than twice as large |\n\nNeeds Android 8.0 or newer. `SHA256SUMS.txt` has the checksums. All changes: [CHANGELOG.md](https://github.com/Harsh3493/PlayNKeep/blob/main/CHANGELOG.md)\n",
+ "assets": [
+  {
+   "name": "PlayNKeep-1.25.0-arm64-v8a.apk",
+   "content_type": "application/vnd.android.package-archive",
+   "state": "uploaded",
+   "size": 27636868,
+   "digest": "sha256:2b2cd06bccc8c051c78d29a6cd4e38668e65c676ca1a1ad75886da40c8befa4d",
+   "browser_download_url": "https://github.com/Harsh3493/PlayNKeep/releases/download/v1.25.0/PlayNKeep-1.25.0-arm64-v8a.apk"
+  },
+  {
+   "name": "PlayNKeep-1.25.0-armeabi-v7a.apk",
+   "content_type": "application/vnd.android.package-archive",
+   "state": "uploaded",
+   "size": 26073286,
+   "digest": "sha256:2a4ce86705d7384027e308ab6d9c4231c50c1b74be04c1641e8f4421c8a5579f",
+   "browser_download_url": "https://github.com/Harsh3493/PlayNKeep/releases/download/v1.25.0/PlayNKeep-1.25.0-armeabi-v7a.apk"
+  },
+  {
+   "name": "PlayNKeep-1.25.0-universal.apk",
+   "content_type": "application/vnd.android.package-archive",
+   "state": "uploaded",
+   "size": 68061761,
+   "digest": "sha256:cf36272ac85ed91254f229395b7e983b8a567f6fb1a9e17095fc9c2c694a76b7",
+   "browser_download_url": "https://github.com/Harsh3493/PlayNKeep/releases/download/v1.25.0/PlayNKeep-1.25.0-universal.apk"
+  },
+  {
+   "name": "PlayNKeep-1.25.0-x86_64.apk",
+   "content_type": "application/vnd.android.package-archive",
+   "state": "uploaded",
+   "size": 28352935,
+   "digest": "sha256:dca3e288cded61433192317157cec3045048a93bcd4853e86690b42fff2847a1",
+   "browser_download_url": "https://github.com/Harsh3493/PlayNKeep/releases/download/v1.25.0/PlayNKeep-1.25.0-x86_64.apk"
+  },
+  {
+   "name": "SHA256SUMS.txt",
+   "content_type": "text/plain; charset=utf-8",
+   "state": "uploaded",
+   "size": 387,
+   "digest": "sha256:0425c949db30fcfe69da4e5e9e1b3af1887b53bf7659f9d56e9ea8bdc66211bb",
+   "browser_download_url": "https://github.com/Harsh3493/PlayNKeep/releases/download/v1.25.0/SHA256SUMS.txt"
+  }
+ ]
+}

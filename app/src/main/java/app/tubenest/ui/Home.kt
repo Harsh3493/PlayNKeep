@@ -59,6 +59,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.tubenest.core.Links
 import app.tubenest.core.Site
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.tubenest.data.AppSettings
 import app.tubenest.data.DownloadItem
 import app.tubenest.data.Status
 
@@ -69,13 +71,16 @@ fun linkProblem(text: String?) = if (Links.isPlaylist(text)) PLAYLIST else NOT_A
 
 @Composable
 fun Home(
-    items: List<DownloadItem>, controller: MediaController?,
+    s: AppSettings, items: List<DownloadItem>, controller: MediaController?,
     onLink: (text: String) -> Unit, onWatch: (Site) -> Unit, onSeeAll: () -> Unit, onHelp: () -> Unit, bottom: PaddingValues,
 ) {
     val active = remember(items) { items.filter { it.status != Status.DONE }.sortedWith(compareBy({ it.status != Status.RUNNING }, { it.createdAt })) }
     val done = remember(items) { items.filter { it.status == Status.DONE }.sortedByDescending { it.finishedAt }.take(6) }
     val shape = LocalWindowShape.current
     val list = rememberLazyListState()
+    val update by App.of(LocalContext.current).updater.state.collectAsStateWithLifecycle()
+    val offer = !update.waits(s)
+    LaunchedEffect(offer) { if (offer && list.firstVisibleItemIndex <= 1) list.animateScrollToItem(0) } // it comes in above
     // New downloads are added above whatever was on screen, so bring them into view.
     val newest = active.maxOfOrNull { it.id } ?: 0
     var seen by rememberSaveable { mutableLongStateOf(newest) }
@@ -84,6 +89,7 @@ fun Home(
         seen = maxOf(seen, newest)
     }
 
+    fun LazyListScope.news() { if (offer) item("update") { UpdateCard(update, Modifier.animateItem().padding(bottom = 8.dp)) } }
     fun LazyListScope.lists() {
         if (active.isNotEmpty()) {
             item("active") { ActiveHeading(active, Modifier.animateItem()) }
@@ -105,8 +111,9 @@ fun Home(
     val pad = PaddingValues(start = 20.dp, end = 20.dp, top = if (shape.short) 12.dp else 20.dp, bottom = bottom.calculateBottomPadding() + 20.dp)
     if (shape.twoPane) TwoPane(
         { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pad), if (shape.short) Arrangement.Top else Arrangement.Center) { Hero(onLink, onWatch, showBrand = !shape.rail) } },
-        { LazyColumn(Modifier.fillMaxSize(), list, contentPadding = pad, verticalArrangement = Arrangement.spacedBy(12.dp)) { lists() } },
+        { LazyColumn(Modifier.fillMaxSize(), list, contentPadding = pad, verticalArrangement = Arrangement.spacedBy(12.dp)) { news(); lists() } },
     ) else LazyColumn(Modifier.fillMaxSize(), list, contentPadding = pad, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        news()
         item("hero") { Hero(onLink, onWatch, showBrand = !shape.rail && !shape.short) }
         lists()
     }

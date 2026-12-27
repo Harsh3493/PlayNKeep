@@ -18,6 +18,8 @@ Releases are signed on the maintainer's computer. The key never goes to GitHub, 
 
 6. `git push --follow-tags`, then `gh release create v<version> dist/PlayNKeep-<version>-*.apk dist/SHA256SUMS.txt --title "PlayNKeep <version>" --notes-file <notes>`.
 
+The app finds the release by itself (`update/Updater.kt`). For that, the tag has to be `v<version>`, the file names have to end in `-<cpu>.apk`, and the release must not be a draft or a pre-release. Every installed app offers it within a day, so publish only what was tested.
+
 ## The key
 `keystore/` is ignored by git and holds the key and its passwords. Keep a private copy: without it, nobody can update the installed app. It has to contain `keystore.properties` with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`.
 

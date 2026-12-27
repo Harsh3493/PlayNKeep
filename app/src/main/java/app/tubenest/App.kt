@@ -13,6 +13,7 @@ import app.tubenest.download.WarmUpJob
 import app.tubenest.tube.Deck
 import app.tubenest.tube.Suggest
 import app.tubenest.tube.Tube
+import app.tubenest.update.Updater
 import app.tubenest.watch.RuleStore
 import app.tubenest.watch.Watch
 import coil3.ImageLoader
@@ -52,6 +53,7 @@ class App : Application(), SingletonImageLoader.Factory {
         }
     }
     val notices by lazy { Notices(this) }
+    val updater by lazy { Updater(this, settings, notices, scope) }
     val publisher by lazy { Publisher(this) }
     val queue by lazy { DownloadQueue(this, db.downloads(), settings, engine, publisher, scope, notices) }
 

@@ -73,6 +73,8 @@ Get the APK from the **[latest release](https://github.com/Harsh3493/PlayNKeep/r
 
 Open the file on the phone and allow your browser or file manager to install apps when Android asks. Needs Android 8.0 or newer. Updates install over the old version and keep everything. `SHA256SUMS.txt` has the checksums.
 
+From version 1.26 on, PlayNKeep tells you about new versions and installs them when you tap Update. To look right away, open Settings and tap Check under App update.
+
 ## Questions
 
 **Is this a YouTube mod or a YouTube Music mod?**
@@ -82,7 +84,7 @@ No. Modded APKs are patched copies of Google's apps. PlayNKeep is an app of its 
 No, and you can't. You can subscribe, like and keep playlists, but only on this device: nothing is synchronised with a Google account, and comments can only be read.
 
 **An ad got through, or a video won't play.**
-YouTube changes often. Ad rules renew themselves every day and the downloader every few days, so close the app, open it again, and check for a new release. If it stays, please [report it](https://github.com/Harsh3493/PlayNKeep/issues/new/choose).
+YouTube changes often. Ad rules renew themselves every day and the downloader every few days, so close the app, open it again, and tap Check under App update in Settings. If it stays, please [report it](https://github.com/Harsh3493/PlayNKeep/issues/new/choose).
 
 **Why isn't it on Google Play?**
 Google doesn't allow apps there that block YouTube's ads or download from it.

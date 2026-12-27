@@ -32,7 +32,10 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import app.tubenest.data.StartAt
@@ -44,6 +47,8 @@ class MainActivity : ComponentActivity() {
     private var playId by mutableLongStateOf(-1)
     /** Set when the notification of what YouTube plays was tapped. */
     private var toWatch by mutableStateOf(false)
+    /** Set when the notification of a new version was tapped. */
+    private var toUpdate by mutableStateOf(false)
     private var ready by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -60,6 +65,16 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { delay(1_200); app.watch.warm(Site.YOUTUBE); delay(3_000); app.watch.warm(Site.MUSIC) }
         lifecycleScope.launch { delay(2_000); app.rules.refresh(); app.watch.rulesChanged() } // also what WarmUpJob fetched meanwhile
 
+        // Android's install window only opens over an app that is on the screen, so a finished download waits for that.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                app.updater.toInstall.filterNotNull().collect { file ->
+                    app.updater.toInstall.value = null
+                    runCatching { startActivity(app.updater.installer(file)) }.onFailure { app.updater.noInstaller() }
+                }
+            }
+        }
+
         setContent {
             val settings by app.settings.flow.collectAsStateWithLifecycle(null)
             val s = settings ?: return@setContent
@@ -72,7 +87,7 @@ class MainActivity : ComponentActivity() {
                         else {
                             val player = rememberPlayerState()
                             var link by rememberSaveable { mutableStateOf<String?>(null) }
-                            Main(app.watch, s, player, { app.started = false }) { link = it }
+                            Main(app.watch, s, player, { app.started = false }, toUpdate, { toUpdate = false }) { link = it }
                             link?.let { text ->
                                 DownloadSheet(text, s) { queued ->
                                     link = null
@@ -113,6 +128,8 @@ class MainActivity : ComponentActivity() {
         if (ready) lifecycleScope.launch { begin() }
         contentResolver.registerContentObserver(MediaStore.Files.getContentUri("external"), true, filesChanged)
         App.of(this).queue.onAppVisible()
+        // The test app is never on GitHub. Its "Check" button still works.
+        if (!BuildConfig.DEBUG) App.of(this).run { scope.launch { delay(3_000); updater.check() } }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -131,7 +148,7 @@ class MainActivity : ComponentActivity() {
         if (app.started) return
         val s = app.settings.flow.first()
         app.started = true
-        if (!s.introDone || playId > 0 || toWatch || app.watch.open != null) return
+        if (!s.introDone || playId > 0 || toWatch || toUpdate || app.watch.open != null) return
         when (s.startAt) { StartAt.TUBENEST -> {}; StartAt.YOUTUBE -> app.watch.show(Site.YOUTUBE); StartAt.MUSIC -> app.watch.show(Site.MUSIC) }
     }
 
@@ -143,10 +160,12 @@ class MainActivity : ComponentActivity() {
     private fun read(intent: Intent) {
         playId = intent.getLongExtra(PLAY, -1)
         toWatch = intent.getBooleanExtra(WATCH, false)
+        toUpdate = intent.getBooleanExtra(UPDATE, false)
     }
 
     companion object {
         const val PLAY = "play"
         const val WATCH = "watch"
+        const val UPDATE = "update"
     }
 }
