@@ -230,6 +230,17 @@ class WatchTest {
         assertEquals("closing the song leaves the video", LONG, app.deck.queue?.item?.id)
     }
 
+    @Test fun swipingTheSmallVideoDownClosesIt() {
+        watchLong()
+        back()
+        until("small") { tagged("miniPlayer") && rests("miniPlayer") }
+        rule.onNodeWithTag("miniPlayer").performTouchInput { swipeDown(centerY, centerY + 40f, 400) }
+        until("a small move isn't enough") { rests("miniPlayer") }
+        assertEquals(LONG, app.deck.queue?.item?.id)
+        rule.onNodeWithTag("miniPlayer").performTouchInput { swipeDown(centerY, centerY + 300f, 120) }
+        until("closed and stopped", 5) { app.deck.queue == null && app.watch.playing.value == null && !tagged("miniPlayer") }
+    }
+
     @Test fun theSmallVideoGoesToAnyCorner() {
         watchLong()
         back()

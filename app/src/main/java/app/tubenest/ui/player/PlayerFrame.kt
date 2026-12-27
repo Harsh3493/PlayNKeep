@@ -96,6 +96,13 @@ class FrameState(private val scope: CoroutineScope) {
                 aside.snapTo(Offset.Zero)
                 return@launch
             }
+            // Down over the lower edge, from one of the lower corners.
+            if (lower && (aside.value.y > from.height / 2 || v.y > 1000 && v.y > 2 * abs(v.x))) {
+                aside.animateTo(Offset(aside.value.x, from.height * 2.6f), spring(stiffness = Spring.StiffnessMediumLow), v)
+                onAway()
+                aside.snapTo(Offset.Zero)
+                return@launch
+            }
             val aim = at.center + v * 0.12f
             right = aim.x > spots.large.center.x
             lower = aim.y > spots.middle
