@@ -117,10 +117,11 @@ val MUSIC_MINI = 68.dp
 
 /** YouTube Music's Home, Search and Library, and the pages that open from them. [room] is what the small player covers. */
 @Composable
-fun MusicShell(nav: Nav, scope: CoroutineScope, tube: Tube, deck: Deck, mine: Mine, actions: MusicActions, room: Dp, onShare: (Item) -> Unit, onDownload: (Item) -> Unit, onLeave: () -> Unit, shrunk: () -> Float, onSwitch: () -> Unit, settings: @Composable () -> Unit, onDownloads: () -> Unit) {
+fun MusicShell(open: Boolean, nav: Nav, scope: CoroutineScope, tube: Tube, deck: Deck, mine: Mine, actions: MusicActions, room: Dp, onShare: (Item) -> Unit, onDownload: (Item) -> Unit, onLeave: () -> Unit, shrunk: () -> Float, onSwitch: () -> Unit, settings: @Composable () -> Unit, onDownloads: () -> Unit) {
     val focus = LocalFocusManager.current
     val now = deck.queue?.item?.id
-    BackHandler { if (!nav.back()) onLeave() }
+    // Stays composed under the app's own pages, where Back isn't for it.
+    BackHandler(open) { if (!nav.back()) onLeave() }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val stop = nav.now
         if ((stop.where as? Where.Tab)?.n == 0) Box(Modifier.fillMaxWidth().height(320.dp).background(Brush.verticalGradient(listOf(Color(0xFF4A1230), Color(0xFF240C1C), Color.Black))))

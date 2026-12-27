@@ -118,6 +118,11 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         read(intent)
+        // A tap on the app's icon is a new visit. Coming back from Android's folder picker or the recent apps isn't, and brings no intent.
+        if (intent.action == Intent.ACTION_MAIN) {
+            App.of(this).started = false
+            if (ready) lifecycleScope.launch { begin() }
+        }
     }
 
     /** Opens the page that was chosen to come first, unless a notification leads elsewhere or something is open already. */

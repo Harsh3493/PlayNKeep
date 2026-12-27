@@ -1,0 +1,2 @@
+* With YouTube or Music set to open first, a tap on the app's icon opens it again on every visit
+* Back on TubeNest's own Home leaves the app again

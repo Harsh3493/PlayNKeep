@@ -4,6 +4,11 @@ All notable changes, in the format of [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+## [1.24.1] - 2026-12-27
+### Fixed
+- With YouTube or Music set to open first, a tap on the app's icon opens it again on every visit, also after leaving with the Home key.
+- Back on TubeNest's own Home leaves the app again after YouTube or Music was open.
+
 ## [1.24.0] - 2026-12-27
 ### Added
 - YouTube and YouTube Music on tablets and turned phones: a bar at the side, several videos and songs next to each other, and the next videos beside the one that plays.
@@ -56,5 +61,6 @@ All notable changes, in the format of [Keep a Changelog](https://keepachangelog.
 ## [1.17] - 2026-12-26
 First version in this repository: downloads of videos and MP3s, playlists, parts of videos, 5.1 sound, colour themes, Liquid Glass and Android Auto.
 
-[Unreleased]: https://github.com/Harsh3493/TubeNest/compare/v1.24.0...HEAD
+[Unreleased]: https://github.com/Harsh3493/TubeNest/compare/v1.24.1...HEAD
+[1.24.1]: https://github.com/Harsh3493/TubeNest/releases/tag/v1.24.1
 [1.24.0]: https://github.com/Harsh3493/TubeNest/releases/tag/v1.24.0

@@ -158,9 +158,10 @@ val BAR = 48.dp
 
 /** [scope] has to live as long as [nav], whose pages load in it. */
 @Composable
-fun TubeShell(nav: Nav, scope: CoroutineScope, tube: Tube, deck: Deck, mine: Mine, suggest: Suggest, actions: Actions, shorts: Boolean, onShorts: () -> Unit, onLeave: () -> Unit, onSwitch: () -> Unit, settings: @Composable () -> Unit, onDownloads: () -> Unit) {
+fun TubeShell(open: Boolean, nav: Nav, scope: CoroutineScope, tube: Tube, deck: Deck, mine: Mine, suggest: Suggest, actions: Actions, shorts: Boolean, onShorts: () -> Unit, onLeave: () -> Unit, onSwitch: () -> Unit, settings: @Composable () -> Unit, onDownloads: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    BackHandler { if (!nav.back()) onLeave() }
+    // Stays composed under the app's own pages, where Back isn't for it.
+    BackHandler(open) { if (!nav.back()) onLeave() }
     val rail = LocalWindowShape.current.rail
     val stop = nav.now
     Row(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {

@@ -237,8 +237,8 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
                 }
             }
 
-            if (last == Site.MUSIC) MusicTheme { MusicShell(musicNav, scope, tube, deck, mine, music, if (q == null) 0.dp else if (song) MUSIC_MINI else 124.dp, { share(Site.MUSIC, it) }, { download(Site.MUSIC, it) }, watch::close, { if (song) state.progress else 1f }, { switch(Site.YOUTUBE) }, { SiteSettings(Site.MUSIC, s) { musicNav.back() } }) { watch.close(); onDownloads() } }
-            else TubeShell(tubeNav, scope, tube, deck, mine, suggest, actions, !s.hideShorts, { scope.launch { suggest.shorts().let { if (it.isNotEmpty()) { deck.play(Site.YOUTUBE, it); state.open() } } } }, watch::close, { switch(Site.MUSIC) }, { SiteSettings(Site.YOUTUBE, s) { tubeNav.back() } }) { watch.close(); onDownloads() }
+            if (last == Site.MUSIC) MusicTheme { MusicShell(site != null, musicNav, scope, tube, deck, mine, music, if (q == null) 0.dp else if (song) MUSIC_MINI else 124.dp, { share(Site.MUSIC, it) }, { download(Site.MUSIC, it) }, watch::close, { if (song) state.progress else 1f }, { switch(Site.YOUTUBE) }, { SiteSettings(Site.MUSIC, s) { musicNav.back() } }) { watch.close(); onDownloads() } }
+            else TubeShell(site != null, tubeNav, scope, tube, deck, mine, suggest, actions, !s.hideShorts, { scope.launch { suggest.shorts().let { if (it.isNotEmpty()) { deck.play(Site.YOUTUBE, it); state.open() } } } }, watch::close, { switch(Site.MUSIC) }, { SiteSettings(Site.YOUTUBE, s) { tubeNav.back() } }) { watch.close(); onDownloads() }
             // The one that came last goes first, so these come anew with every new shell.
             key(last) {
                 BackHandler(large) { if (short) deck.close() else state.shrink() }
