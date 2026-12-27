@@ -119,23 +119,35 @@ fun LoadMore(list: LazyListState, feed: FeedState) = LaunchedEffect(list, feed) 
 
 /** All shelves of a feed. [wide] shows videos in large, otherwise in rows. Entries of one kind share a line where [columns] allow it. */
 fun LazyListScope.shelves(feed: Feed, actions: Actions, wide: Boolean, shorts: Boolean, cards: Boolean = false, columns: Int = 1) {
+    val rows = if (wide) (columns + 1) / 2 else columns
     feed.shelves.forEachIndexed { n, shelf ->
         val items = shelf.items.filter { shorts || it.what != What.SHORT }.distinctBy { it.what to it.id }
         if (items.isEmpty()) return@forEachIndexed
         if (shelf.title.isNotEmpty()) item("t$n", "title") { Text(shelf.title, Modifier.padding(12.dp, 18.dp, 12.dp, 8.dp), style = MaterialTheme.typography.titleLarge) }
         if (shelf.layout == Layout.ROW) item("r$n", "row") {
             LazyRow(Modifier.padding(bottom = 16.dp), contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(items, { "${it.what} ${it.id}" }) { ShortCard(it, actions) } }
-        } else items(lines(items, columns), { "$n ${it.first().what} ${it.first().id}" }, { if (it.first().what == What.VIDEO && wide) "large" else it.first().what }) { line ->
-            Line(line, columns) { if (cards && it.what == What.VIDEO) HomeCard(it, actions) else Entry(it, actions, wide) }
+        } else items(lines(items, columns, rows), { "$n ${it.first().what} ${it.first().id}" }, { if (it.first().what == What.VIDEO && wide) "large" else it.first().what }) { line ->
+            Line(line, if (line[0].what == What.VIDEO) columns else rows) { if (cards && it.what == What.VIDEO) HomeCard(it, actions) else Entry(it, actions, wide) }
         }
     }
     if (feed.next != null) item("more", "more") { Box(Modifier.fillMaxWidth().padding(20.dp), Alignment.Center) { CircularProgressIndicator(Modifier.size(28.dp), MaterialTheme.colorScheme.onSurfaceVariant, strokeWidth = 3.dp) } }
 }
 
-/** Up to [columns] entries of the same kind in one line, in their order. */
-fun lines(items: List<Item>, columns: Int): List<List<Item>> = buildList<MutableList<Item>> {
-    for (i in items) if (lastOrNull()?.let { it.size < columns && it[0].what == i.what } == true) last() += i else add(mutableListOf(i))
+/**
+ * Up to [columns] videos in one line, or up to [rows] of the others, which are wider. Search results mix them, so a line is filled
+ * with the next few of its kind. Otherwise a single channel between videos would leave two lines nearly empty.
+ */
+fun lines(items: List<Item>, columns: Int, rows: Int = columns): List<List<Item>> = buildList {
+    val rest = items.toMutableList()
+    while (rest.isNotEmpty()) {
+        val video = rest[0].what == What.VIDEO
+        val line = rest.take(LOOK_AHEAD).filter { (it.what == What.VIDEO) == video }.take(if (video) columns else rows)
+        add(line)
+        line.forEach { rest.remove(it) }
+    }
 }
+
+private const val LOOK_AHEAD = 16
 
 @Composable
 fun Line(items: List<Item>, columns: Int, one: @Composable (Item) -> Unit) = if (columns == 1) one(items[0]) else Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {

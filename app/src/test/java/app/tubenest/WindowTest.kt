@@ -39,11 +39,19 @@ class WindowTest {
         assertFalse(window(800, 360).beside)
     }
 
-    @Test fun entriesOfOneKindShareALineInTheirOrder() {
-        val all = listOf("v1", "v2", "v3", "c1", "v4").map { Item(if (it[0] == 'c') What.CHANNEL else What.VIDEO, it, it) }
-        assertEquals(listOf(listOf("v1", "v2"), listOf("v3"), listOf("c1"), listOf("v4")), lines(all, 2).map { l -> l.map { it.id } })
-        assertEquals(5, lines(all, 1).size)
+    @Test fun mixedEntriesFillTheirLines() {
+        fun of(vararg ids: String) = ids.map { Item(when (it[0]) { 'c' -> What.CHANNEL; 'p' -> What.PLAYLIST; else -> What.VIDEO }, it, it) }
+        fun ids(l: List<List<Item>>) = l.map { line -> line.joinToString(" ") { it.id } }
+        val all = of("v1", "p1", "c1", "p2", "v2", "v3", "v4", "v5")
+        assertEquals(listOf("v1 v2 v3 v4", "p1 c1", "p2", "v5"), ids(lines(all, 4, 2)))
+        assertEquals("one below the other, nothing changes", all.map { it.id }, ids(lines(all, 1)))
         assertTrue(lines(emptyList(), 3).isEmpty())
+    }
+
+    @Test fun nothingMovesUpFromFarBelow() {
+        val all = List(40) { Item(if (it == 0 || it == 39) What.CHANNEL else What.VIDEO, "$it", "") }
+        assertEquals(listOf("0"), lines(all, 4, 2).first().map { it.id })
+        assertEquals(all.map { it.id }.toSet(), lines(all, 4, 2).flatten().map { it.id }.toSet())
     }
 
     @Test fun theSongsPartsNeverCoverEachOther() {
