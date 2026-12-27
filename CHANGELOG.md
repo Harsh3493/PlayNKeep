@@ -4,6 +4,11 @@ All notable changes, in the format of [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+## [1.25.0] - 2026-12-27
+### Changed
+- TubeNest is now called PlayNKeep. It installs over TubeNest and keeps your downloads, playlists, likes and settings.
+- New downloads go to `Download/PlayNKeep`. Earlier ones stay in `Download/TubeNest` and still play in the app. A folder you chose yourself stays as it is.
+
 ## [1.24.1] - 2026-12-27
 ### Fixed
 - With YouTube or Music set to open first, a tap on the app's icon opens it again on every visit, also after leaving with the Home key.
@@ -61,6 +66,7 @@ All notable changes, in the format of [Keep a Changelog](https://keepachangelog.
 ## [1.17] - 2026-12-26
 First version in this repository: downloads of videos and MP3s, playlists, parts of videos, 5.1 sound, colour themes, Liquid Glass and Android Auto.
 
-[Unreleased]: https://github.com/Harsh3493/TubeNest/compare/v1.24.1...HEAD
-[1.24.1]: https://github.com/Harsh3493/TubeNest/releases/tag/v1.24.1
-[1.24.0]: https://github.com/Harsh3493/TubeNest/releases/tag/v1.24.0
+[Unreleased]: https://github.com/Harsh3493/PlayNKeep/compare/v1.25.0...HEAD
+[1.25.0]: https://github.com/Harsh3493/PlayNKeep/releases/tag/v1.25.0
+[1.24.1]: https://github.com/Harsh3493/PlayNKeep/releases/tag/v1.24.1
+[1.24.0]: https://github.com/Harsh3493/PlayNKeep/releases/tag/v1.24.0
