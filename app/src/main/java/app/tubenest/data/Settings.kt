@@ -45,6 +45,9 @@ data class AppSettings(
     /** The button that floats beside a song; [floatingVideo] is for videos. */
     val floatingDownload: Boolean = true,
     val floatingVideo: Boolean = true,
+    /** Whether YouTube's videos go on with the screen off and in other apps, and whether they then show in Android's small window. */
+    val backgroundVideo: Boolean = true,
+    val pipVideo: Boolean = true,
     val startAt: StartAt = StartAt.TUBENEST,
     /** Histories that are not added to, see [Mine.pauseKey]. */
     val paused: Set<String> = emptySet(),
@@ -74,6 +77,8 @@ class Settings(private val context: Context) {
             saveTo = p[SAVE_TO],
             floatingDownload = p[FLOATING] ?: true,
             floatingVideo = p[FLOATING_VIDEO] ?: p[FLOATING] ?: true,
+            backgroundVideo = p[BACKGROUND_VIDEO] ?: true,
+            pipVideo = p[PIP_VIDEO] ?: true,
             startAt = StartAt.entries.firstOrNull { it.name == p[START] } ?: StartAt.TUBENEST,
             paused = p[PAUSED] ?: emptySet(),
             hideShorts = p[NO_SHORTS] ?: true,
@@ -98,6 +103,8 @@ class Settings(private val context: Context) {
     suspend fun setWarmedAt(v: Long) = set(WARMED, v)
     suspend fun setFloatingDownload(v: Boolean) = set(FLOATING, v)
     suspend fun setFloatingVideo(v: Boolean) = set(FLOATING_VIDEO, v)
+    suspend fun setBackgroundVideo(v: Boolean) = set(BACKGROUND_VIDEO, v)
+    suspend fun setPipVideo(v: Boolean) = set(PIP_VIDEO, v)
     suspend fun setStartAt(v: StartAt) = set(START, v.name)
     suspend fun setPaused(key: String, on: Boolean) { context.store.edit { val now = it[PAUSED] ?: emptySet(); it[PAUSED] = if (on) now + key else now - key } }
     suspend fun setHideShorts(v: Boolean) = set(NO_SHORTS, v)
@@ -128,6 +135,8 @@ class Settings(private val context: Context) {
         val SAVE_TO = stringPreferencesKey("saveTo")
         val FLOATING = booleanPreferencesKey("floatingDownload")
         val FLOATING_VIDEO = booleanPreferencesKey("floatingVideo")
+        val BACKGROUND_VIDEO = booleanPreferencesKey("backgroundVideo")
+        val PIP_VIDEO = booleanPreferencesKey("pipVideo")
         val START = stringPreferencesKey("startAt")
         val PAUSED = stringSetPreferencesKey("paused")
         val NO_SHORTS = booleanPreferencesKey("hideShorts")

@@ -36,7 +36,7 @@ PlayNKeep, called TubeNest until version 1.24, is a free, open-source YouTube cl
 - Home, search, channels, playlists, comments and descriptions, laid out like the YouTube app
 - Swipe down for the small player and keep searching; swipe up or turn the phone for full screen
 - Double tap to skip, hold for 2x speed, quality up to what the video offers, captions, sleep timer
-- Goes on playing in the background and with the screen off
+- Picture-in-picture over other apps, and background play with the screen off, each with its own switch
 - Shorts are hidden, with a switch to bring them back
 
 ### Listen to YouTube Music for free

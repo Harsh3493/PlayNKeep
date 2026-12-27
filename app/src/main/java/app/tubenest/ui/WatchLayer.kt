@@ -1,19 +1,11 @@
 package app.tubenest.ui
 
-import app.tubenest.ui.tube.barOf
-import app.tubenest.ui.music.SongGlass
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.WindowInsetsSides
-import app.tubenest.ui.music.SongShape
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.provider.Settings
 import android.view.OrientationEventListener
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
@@ -24,18 +16,33 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
+import androidx.compose.material.icons.automirrored.outlined.QueueMusic
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.LibraryAdd
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.QueuePlayNext
+import androidx.compose.material.icons.outlined.Sensors
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -44,12 +51,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,10 +72,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -80,14 +93,27 @@ import app.tubenest.data.Mine
 import app.tubenest.tube.Deck
 import app.tubenest.tube.Item
 import app.tubenest.tube.Suggest
+import app.tubenest.tube.Target
 import app.tubenest.tube.Tube
 import app.tubenest.tube.What
+import app.tubenest.ui.music.MUSIC_BAR
+import app.tubenest.ui.music.MUSIC_MINI
+import app.tubenest.ui.music.MusicActions
+import app.tubenest.ui.music.MusicShell
+import app.tubenest.ui.music.MusicTheme
+import app.tubenest.ui.music.SongGlass
+import app.tubenest.ui.music.SongMarks
+import app.tubenest.ui.music.SongMenu
+import app.tubenest.ui.music.SongMini
+import app.tubenest.ui.music.SongPage
+import app.tubenest.ui.music.SongShape
 import app.tubenest.ui.player.Controls
 import app.tubenest.ui.player.DoubleTap
 import app.tubenest.ui.player.FrameState
 import app.tubenest.ui.player.PlayerChoices
 import app.tubenest.ui.player.PlayerFrame
 import app.tubenest.ui.player.PlayerMenu
+import app.tubenest.ui.player.ShortControls
 import app.tubenest.ui.player.Spots
 import app.tubenest.ui.tube.Actions
 import app.tubenest.ui.tube.BAR
@@ -101,36 +127,12 @@ import app.tubenest.ui.tube.TubeShell
 import app.tubenest.ui.tube.TubeTheme
 import app.tubenest.ui.tube.VideoPage
 import app.tubenest.ui.tube.Where
+import app.tubenest.ui.tube.barOf
 import app.tubenest.watch.Watch
 import java.io.IOException
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import android.widget.Toast
-import androidx.compose.runtime.key
-import app.tubenest.ui.music.SongPage
-import app.tubenest.ui.music.SongMini
-import app.tubenest.ui.music.SongMarks
-import app.tubenest.ui.music.MusicTheme
-import app.tubenest.ui.music.MusicShell
-import app.tubenest.ui.music.MusicActions
-import app.tubenest.ui.music.MUSIC_MINI
-import app.tubenest.ui.music.MUSIC_BAR
-import app.tubenest.tube.Target
-import app.tubenest.ui.player.ShortControls
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.material.icons.outlined.Tune
-import app.tubenest.ui.music.SongMenu
-import androidx.compose.material.icons.automirrored.outlined.QueueMusic
-import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.QueuePlayNext
-import androidx.compose.material.icons.outlined.Sensors
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.LibraryAdd
+import kotlinx.coroutines.launch
 
 /** The two look-alikes and their player. Stays in place, under the app's own pages, while neither is open. */
 @Composable
@@ -145,6 +147,7 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
     val context = LocalContext.current
     val heard = watch.playing.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val floating = LocalFloating.current
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     var menu by remember { mutableStateOf(false) }
     // The entry whose three dots were tapped, and the one that is being put into a playlist.
@@ -214,11 +217,16 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
     val source = rememberGlassSource()
     CompositionLocalProvider(LocalGlass provides glass) { TubeTheme(dark) {
         // What a camera or Android's buttons at the side take away stays free, except for a video in full screen.
-        val aside = if (state.full) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-        BoxWithConstraints(modifier.fillMaxSize().background(if (last == Site.MUSIC || state.full) Color.Black else MaterialTheme.colorScheme.background).then(aside)) {
+        // The insets stay as they were in Android's small window, or the page would get another size.
+        val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).kept()
+        val above = WindowInsets.statusBars.kept()
+        val below = WindowInsets.navigationBars.kept()
+        val aside = if (state.full) Modifier else Modifier.windowInsetsPadding(sides)
+        var origin by remember { mutableStateOf(Offset.Zero) }
+        BoxWithConstraints(modifier.fillMaxSize().background(if (last == Site.MUSIC || state.full) Color.Black else MaterialTheme.colorScheme.background).then(aside).onPlaced { if (!floating.now) origin = it.positionInRoot() }) {
             val density = LocalDensity.current
-            val top = WindowInsets.statusBars.getTop(density).toFloat()
-            val under = WindowInsets.navigationBars.getBottom(density).toFloat()
+            val top = above.getTop(density).toFloat()
+            val under = below.getBottom(density).toFloat()
             val keyboard = WindowInsets.ime.getBottom(density).toFloat()
             val w = constraints.maxWidth.toFloat()
             val h = constraints.maxHeight.toFloat()
@@ -241,6 +249,14 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
                     val card = Size(192.dp.toPx(), 108.dp.toPx())
                     Spots(at, Rect(Offset(area.right - card.width, area.bottom - card.height), card), area)
                 }
+            }
+
+            // Only a video that is seen can float.
+            val floats = q != null && !song && site != null && !asks
+            val shown by rememberUpdatedState(spots)
+            DisposableEffect(floats, short) {
+                if (floats) floating.place = { inside(shown.at(state).translate(origin.x, origin.y), if (short) 9f / 16 else 16f / 9) }
+                onDispose { floating.place = null }
             }
 
             if (last == Site.MUSIC) MusicTheme { MusicShell(site != null, musicNav, scope, tube, deck, mine, music, if (q == null) 0.dp else if (song) MUSIC_MINI else 124.dp, { share(Site.MUSIC, it) }, { download(Site.MUSIC, it) }, watch::close, { if (song) state.progress else 1f }, { switch(Site.YOUTUBE) }, source, { SiteSettings(Site.MUSIC, s) { musicNav.back() } }) { watch.close(); onDownloads() } }
@@ -342,6 +358,8 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
             if ((about?.first ?: saving?.first ?: q?.site) == Site.MUSIC) MusicTheme(sheets) else sheets()
         }
     } }
+    // Their windows would cover the small one.
+    LaunchedEffect(floating.on) { if (floating.on) { menu = false; about = null; saving = null } }
     LaunchedEffect(deck.queue == null) { if (deck.queue == null) { state.full = false; state.shrink() } }
 
     // The clock and the battery stay readable: white over Music and over the video's black edge.
@@ -409,10 +427,9 @@ private fun Door(watch: Watch, onDownloads: () -> Unit, modifier: Modifier) {
 @Composable
 private fun FullScreen(watch: Watch, state: FrameState) {
     val activity = LocalActivity.current ?: return
-    val size = LocalWindowInfo.current.containerSize
     // A window that shares the screen has its own shape, which says nothing about how the phone is held.
     val phone = LocalWindowShape.current.let { minOf(it.width, it.height) < 600.dp } && !activity.isInMultiWindowMode
-    val sideways = size.width > size.height
+    val sideways = LocalWindowShape.current.let { it.width > it.height }
     val wide by remember { watch.playing.map { it?.wide != false }.distinctUntilChanged() }.collectAsStateWithLifecycle(true)
     // Only when the person turned the phone, not when the button did.
     if (phone) LaunchedEffect(sideways) { if (activity.requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) state.full = sideways }

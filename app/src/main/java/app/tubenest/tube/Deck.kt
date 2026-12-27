@@ -132,6 +132,14 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
         }
     }
 
+    /** The person left, and videos don't go on in the background. Songs do. */
+    fun hold() {
+        if (queue?.site != Site.YOUTUBE) return
+        waiting?.cancel()
+        countdown = null
+        watch.hold()
+    }
+
     /** What YouTube would play next. */
     val upNext: Item? get() = queue?.let { q -> q.items.getOrNull(q.at + 1) ?: about?.related?.items?.firstOrNull { v -> v.what == What.VIDEO && !v.live && q.items.none { it.id == v.id } } }
 

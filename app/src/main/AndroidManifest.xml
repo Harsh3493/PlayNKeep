@@ -38,6 +38,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density"
             android:exported="true"
             android:launchMode="singleTask"
+            android:supportsPictureInPicture="true"
             android:theme="@style/Theme.TubeNest.Start"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
