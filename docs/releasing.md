@@ -2,8 +2,8 @@
 
 Releases are signed on the maintainer's computer. The key never goes to GitHub, so there is no workflow that builds them.
 
-1. In `app/build.gradle.kts`, raise `versionCode` by one and set `versionName` by [Semantic Versioning](https://semver.org).
-2. In `CHANGELOG.md`, turn Unreleased into the version and its date. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`, at most 500 characters.
+1. In `app/build.gradle.kts`, raise `versionCode` by one and set `versionName` by [Semantic Versioning](https://semver.org). Put the same version into the release badge at the top of `README.md`; `ReleaseTest` fails until both agree, and until the changelog has it.
+2. In `CHANGELOG.md`, turn Unreleased into the version and its date. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`, at most 500 characters. Look whether the pictures in `fastlane/metadata/android/en-US/images`, which the README shows too, still look like the app, and take new ones where they don't.
 3. Run the unit tests, lint and the whole device suite.
 4. Commit as `chore(release): <version>`, then tag: `git tag -a v<version> -m "PlayNKeep <version>"`.
 5. `tools/release.sh` writes to `dist/`:
