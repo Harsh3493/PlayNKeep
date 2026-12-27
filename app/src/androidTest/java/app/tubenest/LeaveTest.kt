@@ -107,6 +107,24 @@ class LeaveTest {
         assertEquals(size, pageSize())
     }
 
+    @Test fun fullScreenStillTurnsAfterTheSmallWindow() {
+        choose(background = true, pip = true)
+        watch()
+        home()
+        until("small window", 5) { small() }
+        Thread.sleep(2_000) // until it is in its corner
+        tapIcon()
+        until("large again", 10) { !small() && resumed() }
+        tap("Full screen") // its buttons show for a moment
+        until("turns", 6) { activity().resources.configuration.run { screenWidthDp > screenHeightDp } }
+        assertTrue(onMain { plays() })
+        home()
+        until("small window from full screen", 5) { small() }
+        Thread.sleep(2_000) // until it is in its corner
+        tapIcon()
+        until("full screen again", 10) { !small() && resumed() && activity().resources.configuration.run { screenWidthDp > screenHeightDp } }
+    }
+
     @Test fun theSmallWindowCanBeTurnedOff() {
         choose(background = true, pip = false)
         watch()
