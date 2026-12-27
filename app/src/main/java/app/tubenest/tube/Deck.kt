@@ -63,8 +63,9 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
 
     init {
         watch.skip = ::skip
-        watch.onEnded = { misses = 0; ended() }
-        watch.onError = { failed() }
+        watch.onEnded = { if (it.site == queue?.site) { misses = 0; ended() } }
+        watch.onError = { if (it.site == queue?.site) failed() }
+        watch.onTurn = ::turn
         watch.onStop = ::drop
         // Goes on where it was, but not again and again.
         watch.onGone = { site -> if (queue?.site == site && System.currentTimeMillis() - lost > 30_000) { lost = System.currentTimeMillis(); if (!watch.revive()) start() } }
@@ -77,6 +78,7 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
     fun play(site: Site, items: List<Item>, at: Int = 0, list: String? = null, name: String = "", next: String? = null, mixed: Boolean = false) {
         val playable = items.filter { it.playable }.distinctBy { it.id }
         val first = items.getOrNull(at)?.takeIf { it.playable } ?: playable.firstOrNull() ?: return
+        if (queue?.site != site) park()
         growing?.cancel()
         untune()
         misses = 0
@@ -179,6 +181,10 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
         val q = queue ?: return
         watch.load(q.site, q.item.id, resumeAt(q.site, q.item))
         onPlay(q.site, q.item)
+        learn(q)
+    }
+
+    private fun learn(q: Queue) {
         about = null
         song = null
         facts?.cancel()
@@ -284,10 +290,45 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
         if (minutes != null && minutes > 0) sleep = scope.launch { delay(minutes * 60_000L); watch.pause(); sleepAt = null }
     }
 
-    /** Closes the player. */
-    fun close() = watch.stop()
+    /** What a site played last, while the other one is used. */
+    private class Parked(val queue: Queue, val about: About?, val song: SongAbout?, val tunes: List<Tune>, val tune: Tune?, val unshuffled: List<Item>?, val shuffled: Boolean)
+    private val parked = HashMap<Site, Parked>()
 
-    private fun drop() {
+    private fun park() {
+        val q = queue ?: return
+        parked[q.site] = Parked(q, about, song, tunes, tune, unshuffled, shuffled)
+        clear()
+    }
+
+    /** Each site has its own player, as if they were two apps: this one waits, and what the other played last is there again. */
+    private fun turn(to: Site) {
+        if (queue?.site != to) {
+            park()
+            parked.remove(to)?.let { p ->
+                queue = p.queue
+                about = p.about
+                song = p.song
+                tunes = p.tunes
+                tune = p.tune
+                unshuffled = p.unshuffled
+                shuffled = p.shuffled
+                if (if (to == Site.MUSIC) song == null else about == null) learn(p.queue)
+            }
+        }
+        watch.turn(to)
+    }
+
+    /** Closes the player. */
+    fun close() = watch.stop(queue?.site)
+
+    private fun drop(site: Site?) {
+        if (site == null) parked.clear() else parked.remove(site)
+        if (site != null && site != queue?.site) return
+        clear()
+        sleepIn(null)
+    }
+
+    private fun clear() {
         facts?.cancel()
         growing?.cancel()
         untune()
@@ -295,6 +336,7 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
         queue = null
         about = null
         song = null
-        sleepIn(null)
+        unshuffled = null
+        shuffled = false
     }
 }

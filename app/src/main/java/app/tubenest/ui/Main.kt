@@ -53,7 +53,8 @@ fun Main(watch: Watch, s: AppSettings, player: PlayerState, onLeave: () -> Unit 
         WatchLayer(watch, app.tube, app.deck, app.mine, app.suggest, s, frame, onLink, { place = Place(Screen.LIBRARY) }, { place = Place() }, Modifier.zIndex(if (site == null) 0f else 2f))
         // Only where there is no other way to download what plays: beside the small song, and on the app's own pages.
         val moving by remember { derivedStateOf { watch.open != null && frame.moving } }
-        val song = app.deck.queue?.site == Site.MUSIC
+        val now by remember { watch.playing.map { it?.site }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
+        val song = (app.deck.queue?.site ?: now) == Site.MUSIC
         Box(Modifier.zIndex(3f)) { DownloadButton(watch, if (song) s.floatingDownload else s.floatingVideo, site != null && (moving || !song || !frame.small), roomBelow(site, LocalWindowShape.current.rail, if (site == Site.MUSIC) s.glassMusic else s.glassVideo), onLink) }
     }
 }

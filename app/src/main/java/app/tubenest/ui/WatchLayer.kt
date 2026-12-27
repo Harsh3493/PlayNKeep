@@ -159,7 +159,8 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
     val hasPicture by remember { derivedStateOf { heard.value?.let { it.site == Site.MUSIC && it.levels.isNotEmpty() } == true } }
     // In a low window the cover is too small for a video.
     val picture = wantsPicture && hasPicture && LocalWindowShape.current.let { it.height >= 560.dp || it.width > it.height * 1.1f }
-    val q = deck.queue
+    // A song that goes on from the notification while YouTube is open is not YouTube's.
+    val q = deck.queue?.takeIf { it.site == last }
     val song = q?.site == Site.MUSIC
     val large = q != null && !state.small && site != null
     val short = q?.item?.what == What.SHORT
@@ -360,7 +361,9 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
     } }
     // Their windows would cover the small one.
     LaunchedEffect(floating.on) { if (floating.on) { menu = false; about = null; saving = null } }
-    LaunchedEffect(deck.queue == null) { if (deck.queue == null) { state.full = false; state.shrink() } }
+    LaunchedEffect(q == null) { if (q == null) { state.full = false; state.shrink() } }
+    var seen by remember { mutableStateOf(last) }
+    LaunchedEffect(last) { if (seen != null && last != seen) state.rest(); seen = last }
 
     // The clock and the battery stay readable: white over Music and over the video's black edge.
     val activity = LocalActivity.current

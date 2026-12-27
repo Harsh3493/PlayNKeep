@@ -63,7 +63,7 @@ class WatchService : MediaSessionService() {
 
     /** Swiped away from the recent apps: the page is gone, so nothing could play on. */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        App.of(this).watch.stop()
+        App.of(this).watch.stop(null)
         stopSelf()
     }
 

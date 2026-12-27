@@ -7,6 +7,9 @@ All notable changes, in the format of [Keep a Changelog](https://keepachangelog.
 - Picture-in-picture for YouTube: leaving the app while a video plays shows it in a small window over other apps. It can be turned off in YouTube's settings.
 - Background playback, a switch in YouTube's settings. Turned off, a video pauses when the screen goes off or you leave the app.
 
+### Changed
+- YouTube and YouTube Music each keep their own small player. Going from one to the other stops what plays and shows what you played there last, ready to go on.
+
 ## [1.27.0] - 2026-12-27
 ### Added
 - Liquid Glass for YouTube and for YouTube Music: clear, floating bars, a glass small player and see-through menus. Both are off until you turn them on, each in its own settings.
