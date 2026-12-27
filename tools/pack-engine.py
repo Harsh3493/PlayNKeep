@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes the small engine packs in app/engine/<abi>/engine/<abi>.xz from the youtubedl-android library.
 
-The library brings ffmpeg and Python as two zips, about 50 MB. ffmpeg there is linked against dozens of libraries that TubeNest
+The library brings ffmpeg and Python as two zips, about 50 MB. ffmpeg there is linked against dozens of libraries that PlayNKeep
 never uses (AV1 and H.265 encoders, subtitles, discs, audio effects...), yet it won't start without them. Each of those is
 replaced by an empty stand-in with the same function names. ffmpeg, Python and everything that is used stay untouched.
 
@@ -18,7 +18,7 @@ GRADLE = os.path.expanduser('~/.gradle/caches/modules-2/files-2.1/io.github.junk
 VERSION = re.search(r'youtubedl-android:ffmpeg:([\d.]+)', open(os.path.join(HERE, '../app/build.gradle.kts')).read())[1]
 ABIS = {'arm64-v8a': ('aarch64-linux-android26-clang', 'arm64'), 'armeabi-v7a': ('armv7a-linux-androideabi26-clang', 'armthumb'), 'x86_64': ('x86_64-linux-android26-clang', 'x86')}
 
-# What TubeNest uses: joining, cutting, MP3, cover pictures, https. (gme, because it is asked about every file.) Everything else ffmpeg asks for becomes a stand-in.
+# What PlayNKeep uses: joining, cutting, MP3, cover pictures, https. (gme, because it is asked about every file.) Everything else ffmpeg asks for becomes a stand-in.
 REAL = re.compile(r'lib(av\w+|sw\w+|postproc|gnutls|nettle|hogweed|gmp|idn2|unistring|iconv|z|bz2|lzma|xml2|brotli\w+|mp3lame|x264|dav1d|opus|'
                   r'gme|ogg|vorbis|vorbisenc|webp|webpmux|sharpyuv|png16|android[\w-]*|mediandk|c\+\+_shared|crypto|ssl)\.so')
 SKIP_PY = re.compile(r'(\.a$|\.h$|/quickjs/|/test/|/tests/|/idlelib/|/lib2to3/|/ensurepip/|/turtledemo/|/tkinter/|/SelfTest/|/_test\w*\.cpython|/_xxtest|/__pycache__/|/pkgconfig/|/include/|/share/|\.pyi$)')

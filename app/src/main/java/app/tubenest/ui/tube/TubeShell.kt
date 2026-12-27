@@ -226,7 +226,7 @@ private val TOP = 96.dp
 private fun TubeTop(selected: String, onPick: (Chip) -> Unit, onSubs: () -> Unit, onSwitch: () -> Unit, modifier: Modifier = Modifier, onSearch: () -> Unit) = Column(modifier.height(TOP).background(MaterialTheme.colorScheme.background)) {
     Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(30.dp, 21.dp).background(Red, RoundedCornerShape(6.dp)), Alignment.Center) { app.tubenest.ui.BrandMark(Modifier.size(15.dp)) }
-        Text("TubeNest", Modifier.weight(1f).padding(start = 6.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text("PlayNKeep", Modifier.weight(1f).padding(start = 6.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         SwitchTo(Site.MUSIC, onSwitch)
         Press(Icons.Rounded.Search, "Search", onClick = onSearch)
     }

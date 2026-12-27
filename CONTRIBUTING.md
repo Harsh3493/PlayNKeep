@@ -9,8 +9,8 @@ Use the issue forms. A link to the video and your Android version often decide w
 You need JDK 17 or newer and the Android SDK; Android Studio brings both.
 
 ```bash
-git clone https://github.com/Harsh3493/TubeNest.git
-cd TubeNest
+git clone https://github.com/Harsh3493/PlayNKeep.git
+cd PlayNKeep
 ./gradlew :app:assembleDebug
 ```
 

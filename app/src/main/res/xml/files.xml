@@ -1,2 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<paths><external-path name="downloads" path="Download/TubeNest/"/></paths>
+<!-- Up to Android 9 a saved file is remembered by its address here. "downloads" is for files from before the app was renamed: keep it. -->
+<paths>
+    <external-path name="downloads" path="Download/TubeNest/"/>
+    <external-path name="saved" path="Download/PlayNKeep/"/>
+</paths>

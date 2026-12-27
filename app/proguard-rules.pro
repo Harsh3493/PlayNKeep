@@ -1,4 +1,4 @@
-# The library can read a video's details with Jackson, a large JSON library. TubeNest reads them itself, so creating Jackson's
+# The library can read a video's details with Jackson, a large JSON library. PlayNKeep reads them itself, so creating Jackson's
 # reader may be dropped, and everything behind it with it.
 -assumenosideeffects class com.fasterxml.jackson.databind.ObjectMapper { <init>(...); }
 

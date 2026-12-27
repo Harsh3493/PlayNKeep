@@ -100,7 +100,7 @@ fun Library(items: List<DownloadItem>, controller: MediaController?, bottom: Pad
                         else -> "Nothing here yet"
                     }, style = MaterialTheme.typography.titleLarge,
                 )
-                Text("Share a video from YouTube to TubeNest and it shows up here.", textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Share a video from YouTube to PlayNKeep and it shows up here.", textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

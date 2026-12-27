@@ -97,7 +97,7 @@ class PlaybackService : MediaLibraryService() {
 
         /** Must be answered on the spot: for Android Auto the main thread waits for this result. */
         override fun onGetLibraryRoot(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?): ListenableFuture<LibraryResult<MediaItem>> =
-            Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT, "TubeNest"), params))
+            Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT, "PlayNKeep"), params))
 
         override fun onGetChildren(
             session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int, params: LibraryParams?,

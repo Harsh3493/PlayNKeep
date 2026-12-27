@@ -76,7 +76,7 @@ fun SiteSettings(site: Site, s: AppSettings, onBack: () -> Unit) {
             if (music) Switched("Floating download button", "Shown while a song plays small. Hold it to move it.", s.floatingDownload) { scope.launch { app.settings.setFloatingDownload(it) } }
             else {
                 Switched("Hide Shorts", "Leaves only normal videos", s.hideShorts) { scope.launch { app.settings.setHideShorts(it) } }
-                Switched("Floating download button", "Shown on TubeNest's own pages while a video plays. Hold it to move it.", s.floatingVideo) { scope.launch { app.settings.setFloatingVideo(it) } }
+                Switched("Floating download button", "Shown on PlayNKeep's own pages while a video plays. Hold it to move it.", s.floatingVideo) { scope.launch { app.settings.setFloatingVideo(it) } }
             }
             HorizontalDivider()
             Part("History and privacy")

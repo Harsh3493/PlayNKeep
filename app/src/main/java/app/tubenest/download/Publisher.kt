@@ -17,11 +17,11 @@ import app.tubenest.data.Kind
 import java.io.File
 import java.io.IOException
 
-/** Puts finished files in the Video or Audio folder of Download/TubeNest, or of the folder the user chose. */
+/** Puts finished files in the Video or Audio folder of Download/PlayNKeep, or of the folder the user chose. */
 class Publisher(private val context: Context) {
     class Published(val uri: Uri, val name: String, val bytes: Long)
 
-    /** [chosen] is a folder from Android's folder picker. If it can't be written, the file goes to Download/TubeNest instead. */
+    /** [chosen] is a folder from Android's folder picker. If it can't be written, the file goes to Download/PlayNKeep instead. */
     fun publish(item: DownloadItem, file: File, chosen: String? = null): Published {
         val audio = item.kind == Kind.AUDIO
         val name = FileNames.build(item.title, item.tag.replace(':', '.'), if (audio) "mp3" else "mp4", item.track)
@@ -138,5 +138,5 @@ class Publisher(private val context: Context) {
             ?.use { it.moveToFirst() && (it.getInt(1) == 1 || "/." in it.getString(0).orEmpty()) }
     }.getOrNull() ?: false
 
-    companion object { const val ROOT = "TubeNest" }
+    companion object { const val ROOT = "PlayNKeep" }
 }

@@ -42,7 +42,7 @@ class SettingsTest {
             assertEquals("content://folder", saveTo)
         }
         settings.setSaveTo(null)
-        assertEquals("back to Download/TubeNest", null, now().saveTo)
+        assertEquals("back to Download/PlayNKeep", null, now().saveTo)
     }
 
     @Test fun downloadsAtOnceStayWithinOneAndSix() = runBlocking {

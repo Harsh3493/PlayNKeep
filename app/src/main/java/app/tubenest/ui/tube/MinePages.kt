@@ -129,7 +129,7 @@ fun YouPage(mine: Mine, onOpen: (MyPage) -> Unit, actions: Actions, onSettings: 
         item { YouRow(Icons.Outlined.AccessTime, "Watch later", null) { onOpen(MyPage(Mine.LATER, "Watch later")) } }
         item { YouRow(Icons.Outlined.ThumbUp, "Liked videos", null) { onOpen(MyPage(Mine.LIKES, "Liked videos")) } }
         items(lists, { it.id }) { l -> YouRow(Icons.AutoMirrored.Outlined.PlaylistPlay, l.name, null) { onOpen(MyPage(l.id, l.name)) } }
-        item { YouRow(Icons.Outlined.Download, "Downloads", "In TubeNest, also without internet", onDownloads) }
+        item { YouRow(Icons.Outlined.Download, "Downloads", "In PlayNKeep, also without internet", onDownloads) }
     }
 }
 

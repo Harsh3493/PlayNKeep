@@ -24,7 +24,7 @@ enum class ColorTheme(val label: String) {
 }
 
 /** What opens first. */
-enum class StartAt(val label: String) { TUBENEST("TubeNest"), YOUTUBE("YouTube"), MUSIC("Music") }
+enum class StartAt(val label: String) { TUBENEST("PlayNKeep"), YOUTUBE("YouTube"), MUSIC("Music") }
 
 data class AppSettings(
     val maxParallel: Int = 3,
@@ -37,7 +37,7 @@ data class AppSettings(
     val introDone: Boolean = false,
     val engineCheckedAt: Long = 0,
     val warmedAt: Long = 0,
-    /** The folder chosen for downloads, as Android's folder picker returns it. Null is Download/TubeNest. */
+    /** The folder chosen for downloads, as Android's folder picker returns it. Null is Download/PlayNKeep. */
     val saveTo: String? = null,
     /** The button that floats beside a song; [floatingVideo] is for videos. */
     val floatingDownload: Boolean = true,

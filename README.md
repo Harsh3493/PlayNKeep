@@ -1,14 +1,14 @@
 <div align="center">
 
-<img src="docs/images/logo.svg" width="112" alt="TubeNest logo">
+<img src="docs/images/logo.svg" width="112" alt="PlayNKeep logo">
 
-# TubeNest
+# PlayNKeep
 
 **Ad-free YouTube and YouTube Music for Android, with a video and MP3 downloader built in.**<br>
 No ads, no account, no root, no subscription.
 
-[![Latest release](https://img.shields.io/github/v/release/Harsh3493/TubeNest?label=release&color=FF5A3D)](https://github.com/Harsh3493/TubeNest/releases/latest)
-[![CI](https://github.com/Harsh3493/TubeNest/actions/workflows/ci.yml/badge.svg)](https://github.com/Harsh3493/TubeNest/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/Harsh3493/PlayNKeep?label=release&color=FF5A3D)](https://github.com/Harsh3493/PlayNKeep/releases/latest)
+[![CI](https://github.com/Harsh3493/PlayNKeep/actions/workflows/ci.yml/badge.svg)](https://github.com/Harsh3493/PlayNKeep/actions/workflows/ci.yml)
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#download)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
@@ -16,13 +16,13 @@ No ads, no account, no root, no subscription.
 
 </div>
 
-TubeNest is a free, open-source YouTube client. Its screens look and work like the YouTube and YouTube Music apps, so there is nothing new to learn. Whatever plays can be saved to the phone, as video in up to 4K or as MP3.
+PlayNKeep, called TubeNest until version 1.24, is a free, open-source YouTube client. Its screens look and work like the YouTube and YouTube Music apps, so there is nothing new to learn. Whatever plays can be saved to the phone, as video in up to 4K or as MP3.
 
 <p align="center">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="24%" alt="Search results in the ad-free YouTube screens">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="24%" alt="Choosing a quality to download a YouTube video or MP3">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="24%" alt="A song playing in the YouTube Music screens">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="24%" alt="TubeNest home screen">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="24%" alt="PlayNKeep home screen">
 </p>
 <p align="center">
   <img src="fastlane/metadata/android/en-US/images/tenInchScreenshots/1.png" width="97%" alt="YouTube without ads on an Android tablet">
@@ -48,8 +48,8 @@ TubeNest is a free, open-source YouTube client. Its screens look and work like t
 - Videos from 144p to 4K as MP4, with or without sound, and 5.1 sound where there is any
 - MP3 with the cover picture, or only a part of a video or song
 - Whole playlists, several downloads at once, pause and resume
-- Or share a link from any other app to TubeNest and pick a quality
-- Saved in `Download/TubeNest`, or in a folder you choose
+- Or share a link from any other app to PlayNKeep and pick a quality
+- Saved in `Download/PlayNKeep`, or in a folder you choose
 
 ### Yours only
 - Subscriptions, likes, history and playlists without an account. They stay on the device
@@ -62,33 +62,33 @@ TubeNest is a free, open-source YouTube client. Its screens look and work like t
 
 ## Download
 
-Get the APK from the **[latest release](https://github.com/Harsh3493/TubeNest/releases/latest)**.
+Get the APK from the **[latest release](https://github.com/Harsh3493/PlayNKeep/releases/latest)**.
 
 | File | For |
 |---|---|
-| `TubeNest-…-arm64-v8a.apk` | **Most phones and tablets.** Take this one if you aren't sure |
-| `TubeNest-…-armeabi-v7a.apk` | Old 32-bit phones and many Android car screens |
-| `TubeNest-…-x86_64.apk` | Emulators and Chromebooks |
-| `TubeNest-…-universal.apk` | Works everywhere, but is more than twice as large |
+| `PlayNKeep-…-arm64-v8a.apk` | **Most phones and tablets.** Take this one if you aren't sure |
+| `PlayNKeep-…-armeabi-v7a.apk` | Old 32-bit phones and many Android car screens |
+| `PlayNKeep-…-x86_64.apk` | Emulators and Chromebooks |
+| `PlayNKeep-…-universal.apk` | Works everywhere, but is more than twice as large |
 
 Open the file on the phone and allow your browser or file manager to install apps when Android asks. Needs Android 8.0 or newer. Updates install over the old version and keep everything. `SHA256SUMS.txt` has the checksums.
 
 ## Questions
 
 **Is this a YouTube mod or a YouTube Music mod?**
-No. Modded APKs are patched copies of Google's apps. TubeNest is an app of its own, with its source here to read, and works beside the original apps. It is an alternative for people who looked for a YouTube mod APK to get rid of ads or to play in the background.
+No. Modded APKs are patched copies of Google's apps. PlayNKeep is an app of its own, with its source here to read, and works beside the original apps. It is an alternative for people who looked for a YouTube mod APK to get rid of ads or to play in the background.
 
 **Do I need to sign in?**
 No, and you can't. You can subscribe, like and keep playlists, but only on this device: nothing is synchronised with a Google account, and comments can only be read.
 
 **An ad got through, or a video won't play.**
-YouTube changes often. Ad rules renew themselves every day and the downloader every few days, so close the app, open it again, and check for a new release. If it stays, please [report it](https://github.com/Harsh3493/TubeNest/issues/new/choose).
+YouTube changes often. Ad rules renew themselves every day and the downloader every few days, so close the app, open it again, and check for a new release. If it stays, please [report it](https://github.com/Harsh3493/PlayNKeep/issues/new/choose).
 
 **Why isn't it on Google Play?**
 Google doesn't allow apps there that block YouTube's ads or download from it.
 
 **How do I see it in Android Auto?**
-In the phone's Android Auto settings, tap Version ten times, open Developer settings and turn on Unknown sources. Then turn TubeNest on under Customise launcher.
+In the phone's Android Auto settings, tap Version ten times, open Developer settings and turn on Unknown sources. Then turn PlayNKeep on under Customise launcher.
 
 **Can it play on a TV, or in the YouTube app of a car?**
 There is no casting. Android Auto gets downloaded music only.
@@ -98,8 +98,8 @@ There is no casting. Android Auto gets downloaded music only.
 You need JDK 17 or newer and the Android SDK, or just Android Studio.
 
 ```bash
-git clone https://github.com/Harsh3493/TubeNest.git
-cd TubeNest
+git clone https://github.com/Harsh3493/PlayNKeep.git
+cd PlayNKeep
 ./gradlew :app:assembleDebug
 ```
 
@@ -132,7 +132,7 @@ Bug reports and pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md
 
 ## Legal
 
-TubeNest is not affiliated with, endorsed by or connected to YouTube or Google. YouTube and YouTube Music are trademarks of Google LLC. Blocking ads and downloading can be against [YouTube's terms](https://www.youtube.com/t/terms), and copyright law applies to what you save. Download only what you may, and support the people whose work you enjoy.
+PlayNKeep is not affiliated with, endorsed by or connected to YouTube or Google. YouTube and YouTube Music are trademarks of Google LLC. Blocking ads and downloading can be against [YouTube's terms](https://www.youtube.com/t/terms), and copyright law applies to what you save. Download only what you may, and support the people whose work you enjoy.
 
 ## License
 
