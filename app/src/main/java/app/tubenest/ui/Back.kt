@@ -17,7 +17,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.AlertDialog
@@ -27,7 +26,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -76,6 +74,7 @@ fun BackPages(page: Int, previous: Int?, onBack: () -> Unit, modifier: Modifier 
     var pop by remember { mutableStateOf<Pop?>(null) }
     var cancelled by remember { mutableIntStateOf(0) }
 
+    @Suppress("NoCollectCallFound") // travel() collects
     PredictiveBackHandler(previous != null) { drag ->
         pop = Pop()
         try {
@@ -135,6 +134,7 @@ fun backProgress(enabled: Boolean = true, onBack: () -> Unit): Animatable<Float,
     val progress = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val width = LocalWindowInfo.current.containerSize.width
+    @Suppress("NoCollectCallFound") // travel() collects
     PredictiveBackHandler(enabled) { drag ->
         try {
             drag.travel(width) { progress.snapTo(it) }

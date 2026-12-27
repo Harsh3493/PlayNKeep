@@ -1,5 +1,7 @@
 package app.tubenest.ui.tube
 
+import androidx.compose.foundation.layout.widthIn
+import app.tubenest.ui.LocalWindowShape
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.ui.unit.Dp
@@ -38,6 +40,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -45,22 +48,23 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import app.tubenest.ui.music.MINI_BACK
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.SlowMotionVideo
-import androidx.compose.material.icons.outlined.Subscriptions
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NorthWest
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.Subscriptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -74,7 +78,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,7 +92,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
@@ -117,6 +123,7 @@ sealed interface Where {
     data class Channel(val item: Item) : Where
     data class Playlist(val item: Item) : Where
     data class Own(val page: MyPage) : Where
+    data object Settings : Where
     /** YouTube Music's albums, artists, genres and charts; [item] is null for the last two. */
     data class Page(val target: Target, val title: String, val item: Item? = null) : Where
 }
@@ -151,30 +158,39 @@ val BAR = 48.dp
 
 /** [scope] has to live as long as [nav], whose pages load in it. */
 @Composable
-fun TubeShell(nav: Nav, scope: CoroutineScope, tube: Tube, deck: Deck, mine: Mine, suggest: Suggest, actions: Actions, shorts: Boolean, onShorts: () -> Unit, onLeave: () -> Unit, onDownloads: () -> Unit) {
+fun TubeShell(nav: Nav, scope: CoroutineScope, tube: Tube, deck: Deck, mine: Mine, suggest: Suggest, actions: Actions, shorts: Boolean, onShorts: () -> Unit, onLeave: () -> Unit, onSwitch: () -> Unit, settings: @Composable () -> Unit, onDownloads: () -> Unit) {
     val c = MaterialTheme.colorScheme
     BackHandler { if (!nav.back()) onLeave() }
-    Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
-        val stop = nav.now
-        Box(Modifier.weight(1f)) {
-            when (val w = stop.where) {
-                is Where.Tab -> when (w.n) {
-                    0 -> TubeHome(stop, tube, scope, actions, shorts, suggest::home, { nav.pick(1) }) { nav.go(Where.Search("")) }
-                    1 -> Column { TubeTop("Subs", { nav.pick(0); nav.now.chip = it }, {}) { nav.go(Where.Search("")) }; SubsPage(stop, mine, suggest, scope, actions, shorts) }
-                    else -> YouPage(mine, { nav.go(Where.Own(it)) }, actions, onDownloads)
-                }
-                is Where.Search -> SearchPage(Site.YOUTUBE, w.start, tube, mine, { nav.back() }) { nav.replace(Where.Results(it)) }
-                is Where.Own -> MyListPage(w.page, stop, mine, deck, actions) { nav.back() }
-                is Where.Results -> Results(stop, w.query, tube, scope, actions, shorts, { nav.back() }) { nav.go(Where.Search(w.query)) }
-                is Where.Channel -> ChannelPage(stop, w.item, tube, mine, scope, actions, shorts) { nav.back() }
-                is Where.Playlist -> PlaylistPage(stop, w.item, tube, deck, scope, actions) { nav.back() }
-                is Where.Page -> {}
-            }
+    val rail = LocalWindowShape.current.rail
+    val stop = nav.now
+    Row(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
+        if (rail && stop.where !is Where.Search) SideBar(c.background) {
+            SideTab(if (nav.tab != 2) Icons.Rounded.Home else Icons.Outlined.Home, "Home", nav.tab != 2) { nav.pick(0) }
+            if (shorts) SideTab(Icons.Outlined.SlowMotionVideo, "Shorts", false, onShorts)
+            SideTab(if (nav.tab == 2) Icons.Rounded.AccountCircle else Icons.Outlined.AccountCircle, "You", nav.tab == 2) { nav.pick(2) }
         }
-        if (stop.where !is Where.Search) Row(Modifier.fillMaxWidth().background(c.background).navigationBarsPadding().height(BAR), verticalAlignment = Alignment.CenterVertically) {
-            Tab(Icons.Outlined.Home, Icons.Rounded.Home, "Home", nav.tab != 2) { nav.pick(0) }
-            if (shorts) Tab(Icons.Outlined.SlowMotionVideo, Icons.Outlined.SlowMotionVideo, "Shorts", false, onShorts)
-            Tab(Icons.Outlined.AccountCircle, Icons.Rounded.AccountCircle, "You", nav.tab == 2) { nav.pick(2) }
+        Column(Modifier.weight(1f)) {
+            Box(Modifier.weight(1f)) {
+                when (val w = stop.where) {
+                    is Where.Tab -> when (w.n) {
+                        0 -> TubeHome(stop, tube, scope, actions, shorts, suggest::home, { nav.pick(1) }, onSwitch) { nav.go(Where.Search("")) }
+                        1 -> Column { TubeTop("Subs", { nav.pick(0); nav.now.chip = it }, {}, onSwitch) { nav.go(Where.Search("")) }; SubsPage(stop, mine, suggest, scope, actions, shorts) }
+                        else -> YouPage(mine, { nav.go(Where.Own(it)) }, actions, { nav.go(Where.Settings) }, onDownloads)
+                    }
+                    is Where.Search -> SearchPage(Site.YOUTUBE, w.start, tube, mine, { nav.back() }) { nav.replace(Where.Results(it)) }
+                    is Where.Own -> MyListPage(w.page, stop, mine, deck, actions) { nav.back() }
+                    is Where.Results -> Results(stop, w.query, tube, scope, actions, shorts, { nav.back() }) { nav.go(Where.Search(w.query)) }
+                    is Where.Channel -> ChannelPage(stop, w.item, tube, mine, scope, actions, shorts) { nav.back() }
+                    is Where.Playlist -> PlaylistPage(stop, w.item, tube, deck, scope, actions) { nav.back() }
+                    is Where.Settings -> settings()
+                    is Where.Page -> {}
+                }
+            }
+            if (!rail && stop.where !is Where.Search) Row(Modifier.fillMaxWidth().background(c.background).navigationBarsPadding().height(BAR), verticalAlignment = Alignment.CenterVertically) {
+                Tab(Icons.Outlined.Home, Icons.Rounded.Home, "Home", nav.tab != 2) { nav.pick(0) }
+                if (shorts) Tab(Icons.Outlined.SlowMotionVideo, Icons.Outlined.SlowMotionVideo, "Shorts", false, onShorts)
+                Tab(Icons.Outlined.AccountCircle, Icons.Rounded.AccountCircle, "You", nav.tab == 2) { nav.pick(2) }
+            }
         }
     }
 }
@@ -189,6 +205,16 @@ private fun androidx.compose.foundation.layout.RowScope.Tab(icon: ImageVector, o
 @Composable
 fun Press(icon: ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick), Alignment.Center) { Icon(icon, label, Modifier.size(24.dp)) }
 
+/** Straight to the other one of the two. */
+@Composable
+fun SwitchTo(site: Site, onClick: () -> Unit) = Box(Modifier.testTag("switch").height(48.dp).clip(CircleShape).clickable(onClickLabel = "Open ${site.label}", role = Role.Button, onClick = onClick), Alignment.Center) {
+    Row(Modifier.height(34.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape).padding(start = 7.dp, end = 13.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
+        val music = site == Site.MUSIC
+        Box(if (music) Modifier.size(22.dp).background(Red, CircleShape) else Modifier.size(26.dp, 19.dp).background(Red, RoundedCornerShape(5.dp)), Alignment.Center) { Icon(if (music) Icons.Rounded.MusicNote else Icons.Rounded.PlayArrow, null, Modifier.size(15.dp), androidx.compose.ui.graphics.Color.White) }
+        Text(if (music) "Music" else "YouTube", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+    }
+}
+
 private val TOPICS = listOf("Music" to "music videos", "Live" to "live", "Podcasts" to "podcast", "News" to "news today", "Movies" to "movie trailers", "Comedy" to "comedy", "Cooking" to "cooking recipes", "Sport" to "sports highlights", "Travel" to "travel vlog", "Learning" to "documentary")
 
 private val HOME = listOf(Chip("Home", null)) + TOPICS.map { Chip(it.first, it.second) }
@@ -196,10 +222,11 @@ private val TOP = 96.dp
 
 /** The name and Search, and below them the topics as plain words. */
 @Composable
-private fun TubeTop(selected: String, onPick: (Chip) -> Unit, onSubs: () -> Unit, modifier: Modifier = Modifier, onSearch: () -> Unit) = Column(modifier.height(TOP).background(MaterialTheme.colorScheme.background)) {
+private fun TubeTop(selected: String, onPick: (Chip) -> Unit, onSubs: () -> Unit, onSwitch: () -> Unit, modifier: Modifier = Modifier, onSearch: () -> Unit) = Column(modifier.height(TOP).background(MaterialTheme.colorScheme.background)) {
     Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(30.dp, 21.dp).background(Red, RoundedCornerShape(6.dp)), Alignment.Center) { app.tubenest.ui.BrandMark(Modifier.size(15.dp)) }
         Text("TubeNest", Modifier.weight(1f).padding(start = 6.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        SwitchTo(Site.MUSIC, onSwitch)
         Press(Icons.Rounded.Search, "Search", onClick = onSearch)
     }
     Row(Modifier.fillMaxWidth().height(48.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -211,7 +238,7 @@ private fun TubeTop(selected: String, onPick: (Chip) -> Unit, onSubs: () -> Unit
 }
 
 @Composable
-private fun TubeHome(stop: Stop, tube: Tube, scope: CoroutineScope, actions: Actions, shorts: Boolean, home: suspend () -> Feed, onSubs: () -> Unit, onSearch: () -> Unit) {
+private fun TubeHome(stop: Stop, tube: Tube, scope: CoroutineScope, actions: Actions, shorts: Boolean, home: suspend () -> Feed, onSubs: () -> Unit, onSwitch: () -> Unit, onSearch: () -> Unit) {
     val chip = stop.chip ?: HOME.first()
     val feed = stop.feeds.getOrPut(chip.label) { FeedState(scope, { chip.params?.let { tube.search(Site.YOUTUBE, it) } ?: home() }, { tube.more(Site.YOUTUBE, "search", it) }) }
     // The top goes up with the list, and comes back as soon as the list is pulled down a little.
@@ -224,7 +251,7 @@ private fun TubeHome(stop: Stop, tube: Tube, scope: CoroutineScope, actions: Act
     }
     Box(Modifier.fillMaxSize().clipToBounds().nestedScroll(follow)) {
         FeedList(feed, stop.list(chip.label), actions, true, shorts, top = TOP, cards = true)
-        TubeTop(chip.label, { stop.chip = it }, onSubs, Modifier.graphicsLayer { translationY = up }, onSearch)
+        TubeTop(chip.label, { stop.chip = it }, onSubs, onSwitch, Modifier.graphicsLayer { translationY = up }, onSearch)
     }
 }
 
@@ -234,6 +261,8 @@ private fun TubeHome(stop: Stop, tube: Tube, scope: CoroutineScope, actions: Act
 fun FeedList(feed: FeedState, list: LazyListState, actions: Actions, wide: Boolean, shorts: Boolean, modifier: Modifier = Modifier, top: Dp = 0.dp, cards: Boolean = false, head: (@Composable (Feed) -> Unit)? = null) {
     var pulled by remember { mutableStateOf(false) }
     LaunchedEffect(feed.feed, feed.failed, pulled) { if (pulled) { delay(600); pulled = false } }
+    val shape = LocalWindowShape.current
+    val columns = if (wide) shape.columns(300.dp, 4) else shape.columns(400.dp, 3)
     LoadMore(list, feed)
     val pull = rememberPullToRefreshState()
     PullToRefreshBox(pulled, { pulled = true; feed.load(true) }, modifier.fillMaxSize(), pull, indicator = { PullToRefreshDefaults.Indicator(pull, pulled, Modifier.align(Alignment.TopCenter).padding(top = top)) }) {
@@ -242,10 +271,10 @@ fun FeedList(feed: FeedState, list: LazyListState, actions: Actions, wide: Boole
             when {
                 now != null -> {
                     if (head != null) item("head") { head(now) }
-                    if (now.items.isEmpty()) item("none") { Notice("Nothing here", "") } else shelves(now, actions, wide, shorts, cards)
+                    if (now.items.isEmpty()) item("none") { Notice("Nothing here", "") } else shelves(now, actions, wide, shorts, cards, columns)
                 }
                 feed.failed -> item("failed") { Notice("No connection", "Check the internet connection. Your downloads still play.", "Try again") { feed.load() } }
-                else -> item("wait") { Skeleton(wide) }
+                else -> item("wait") { Skeleton(wide, columns) }
             }
         }
     }
@@ -287,7 +316,7 @@ private fun ChannelPage(stop: Stop, item: Item, tube: Tube, mine: Mine, scope: C
             }
             if (!h?.about.isNullOrEmpty()) Text(h!!.about, Modifier.padding(horizontal = 12.dp), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
             val subscribed = mineOf(mine, Mine.SUBSCRIPTIONS, Site.YOUTUBE).any { it.id == item.id }
-            Pill(if (subscribed) "Subscribed" else "Subscribe", Modifier.fillMaxWidth().padding(12.dp, 12.dp, 12.dp, 4.dp), !subscribed) {
+            Pill(if (subscribed) "Subscribed" else "Subscribe", Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(12.dp, 12.dp, 12.dp, 4.dp), !subscribed) {
                 mine.toggle(Mine.SUBSCRIPTIONS, Site.YOUTUBE, item.copy(what = What.CHANNEL, title = h?.title ?: item.title, by = h?.by.orEmpty(), image = h?.image ?: item.image))
             }
             val chips = stop.feeds[""]?.feed?.chips.orEmpty().filter { it.label != "Shorts" || shorts }
@@ -307,10 +336,10 @@ private fun PlaylistPage(stop: Stop, item: Item, tube: Tube, deck: Deck, scope: 
     }
     FeedList(feed, stop.list(), Actions({ play(it); actions.open(it) }, actions.channel, actions.menu), false, true) { now ->
         Column(Modifier.padding(16.dp, 4.dp, 16.dp, 12.dp), Arrangement.spacedBy(10.dp)) {
-            Still(now.items.firstOrNull()?.copy(length = "") ?: item, Modifier.fillMaxWidth(), 12.dp)
+            Still(now.items.firstOrNull()?.copy(length = "") ?: item, Modifier.widthIn(max = 480.dp).fillMaxWidth(), 12.dp)
             Text(now.header?.title ?: item.title, style = MaterialTheme.typography.titleLarge)
             Text(listOf(now.header?.by, now.header?.info).filter { !it.isNullOrEmpty() }.joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.widthIn(max = 480.dp), Arrangement.spacedBy(8.dp)) {
                 Pill("Play all", Modifier.weight(1f), true, Icons.Rounded.PlayArrow) { now.items.firstOrNull()?.let { play(it); actions.open(it) } }
                 Pill("Shuffle", Modifier.weight(1f), icon = Icons.Rounded.Shuffle) { play(null, true); deck.queue?.item?.let(actions.open) }
             }
@@ -318,49 +347,73 @@ private fun PlaylistPage(stop: Stop, item: Item, tube: Tube, deck: Deck, scope: 
     }
 }
 
-/** Typing or speaking, with earlier searches and suggestions. */
+/** Typing or speaking, with earlier searches and suggestions. [entries] shows the songs and artists that already fit, as Music does. */
 @Composable
-fun SearchPage(site: Site, start: String, tube: Tube, mine: Mine, onBack: () -> Unit, onSearch: (String) -> Unit) = Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+fun SearchPage(site: Site, start: String, tube: Tube, mine: Mine, onBack: () -> Unit, entries: (LazyListScope.(List<Item>) -> Unit)? = null, onSearch: (String) -> Unit) = Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
     var text by remember { mutableStateOf(TextFieldValue(start, TextRange(start.length))) }
     var found by remember { mutableStateOf(emptyList<String>()) }
+    var fits by remember { mutableStateOf(emptyList<Item>()) }
     val focus = remember { FocusRequester() }
     val recent = mineOf(mine, Mine.SEARCHES, site).map { it.title }
     val context = LocalContext.current
     val c = MaterialTheme.colorScheme
+    val music = site == Site.MUSIC
     LaunchedEffect(Unit) { focus.requestFocus() }
     LaunchedEffect(text.text) {
         val t = text.text.trim()
-        if (t.isEmpty()) { found = emptyList(); return@LaunchedEffect }
+        if (t.isEmpty()) { found = emptyList(); fits = emptyList(); return@LaunchedEffect }
         delay(120) // not for every letter while typing fast
-        try { found = tube.suggest(site, t).first } catch (e: IOException) { /* typing goes on without */ }
+        val (words, items) = try { tube.suggest(site, t) } catch (e: IOException) { emptyList<String>() to emptyList() }
+        // Music's own page may still be on its way. YouTube's suggestions need none.
+        found = words.ifEmpty { try { tube.suggest(Site.YOUTUBE, t).first } catch (e: IOException) { return@LaunchedEffect /* typing goes on without */ } }
+        fits = items
     }
     fun go(what: String) { if (what.isNotBlank()) { mine.searched(site, what.trim()); onSearch(what.trim()) } }
     val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(::go) }
-    Row(Modifier.fillMaxWidth().height(52.dp).padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Press(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack)
-        Row(Modifier.weight(1f).height(38.dp).background(c.surfaceVariant, CircleShape).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    fun speak() {
+        try { voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)) }
+        catch (e: ActivityNotFoundException) { Toast.makeText(context, "This phone has no app for speaking a search.", Toast.LENGTH_SHORT).show() }
+    }
+    // Music has everything in one round bar, YouTube has the arrow and the microphone beside it.
+    Row(Modifier.fillMaxWidth().height(if (music) 56.dp else 52.dp).padding(start = if (music) 16.dp else 0.dp, end = if (music) 16.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!music) Press(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack)
+        Row(Modifier.weight(1f).height(if (music) 48.dp else 38.dp).background(if (music) MINI_BACK else c.surfaceVariant, CircleShape).padding(start = if (music) 0.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (music) Press(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack)
             Box(Modifier.weight(1f), Alignment.CenterStart) {
-                if (text.text.isEmpty()) Text("Search ${if (site == Site.MUSIC) "songs, artists" else "YouTube"}", color = c.onSurfaceVariant, maxLines = 1)
+                if (text.text.isEmpty()) Text(if (music) "Type to search" else "Search YouTube", color = c.onSurfaceVariant, maxLines = 1)
                 BasicTextField(
                     text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus).testTag("search"), textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface), singleLine = true, cursorBrush = SolidColor(c.onSurface),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions { go(text.text) },
                 )
             }
-            if (text.text.isNotEmpty()) Press(Icons.Rounded.Close, "Clear") { text = TextFieldValue("") }
+            if (text.text.isNotEmpty()) Press(Icons.Rounded.Close, "Clear") { text = TextFieldValue("") } else if (music) Press(Icons.Rounded.Mic, "Speak", onClick = ::speak)
         }
-        Press(Icons.Rounded.Mic, "Speak") {
-            try { voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)) }
-            catch (e: ActivityNotFoundException) { Toast.makeText(context, "This phone has no app for speaking a search.", Toast.LENGTH_SHORT).show() }
-        }
+        if (!music) Press(Icons.Rounded.Mic, "Speak", onClick = ::speak)
     }
     val old = text.text.isBlank()
-    LazyColumn(Modifier.fillMaxSize()) {
-        items(if (old) recent else (recent.filter { it.startsWith(text.text.trim(), true) }.take(3) + found).distinct()) { s ->
-            Row(Modifier.fillMaxWidth().clickable { go(s) }.heightIn(min = 48.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (old || s in recent) Icons.Rounded.History else Icons.Rounded.Search, null, Modifier.size(22.dp))
-                Text(s, Modifier.weight(1f).padding(horizontal = 18.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+    val start = text.text.trim()
+    val words = if (old) recent else (recent.filter { it.startsWith(start, true) }.take(3) + found).distinct()
+    // As in Music: two suggestions, what fits, then the other suggestions.
+    val first = if (!old && fits.isNotEmpty() && entries != null) 2 else words.size
+    // New suggestions start at the top, wherever the old ones stood.
+    val list = remember(words, fits) { LazyListState() }
+    LazyColumn(Modifier.fillMaxSize().testTag("suggestions"), list) {
+        fun lines(some: List<String>) = items(some, { "s$it" }) { s ->
+            Row(Modifier.fillMaxWidth().clickable { go(s) }.heightIn(min = 48.dp).padding(start = if (music) 28.dp else 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (old || s in recent) Icons.Rounded.History else Icons.Rounded.Search, null, Modifier.size(24.dp))
+                Text(typed(s, if (old) "" else start), Modifier.weight(1f).padding(start = if (music) 28.dp else 18.dp, end = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = if (music) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge)
                 if (old) Press(Icons.Rounded.Close, "Remove $s") { mine.remove(Mine.SEARCHES, site, s) } else Press(Icons.Rounded.NorthWest, "Edit $s") { text = TextFieldValue(s, TextRange(s.length)) }
             }
         }
+        lines(words.take(first))
+        if (first < words.size || first == 2 && !old) entries?.invoke(this, fits.take(5))
+        lines(words.drop(first))
+        if (music) item("room") { Spacer(Modifier.height(100.dp)) }
     }
+}
+
+/** What was typed stands out from what is suggested. */
+private fun typed(whole: String, start: String): AnnotatedString = buildAnnotatedString {
+    append(whole)
+    if (start.isNotEmpty() && whole.startsWith(start, true)) addStyle(SpanStyle(fontWeight = FontWeight.Bold), 0, start.length)
 }

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,8 +21,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tubenest.App
 import app.tubenest.core.Site
 import app.tubenest.data.AppSettings
+import app.tubenest.data.StartAt
 import app.tubenest.playback.PlayerState
-import app.tubenest.tube.What
 import app.tubenest.ui.player.rememberFrameState
 import app.tubenest.watch.Watch
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -31,14 +30,15 @@ import kotlinx.coroutines.flow.map
 
 /** The app's own pages, with YouTube over or under them. */
 @Composable
-fun Main(watch: Watch, s: AppSettings, player: PlayerState, onLink: (String) -> Unit) {
+fun Main(watch: Watch, s: AppSettings, player: PlayerState, onLeave: () -> Unit = {}, onLink: (String) -> Unit) {
     val site = watch.open
     var place by rememberSaveable { mutableStateOf(Place()) }
     val activity = LocalActivity.current
     val plays by remember { watch.playing.map { it != null }.distinctUntilChanged() }.collectAsStateWithLifecycle(false)
     // Before Android 12, Back on Home ends the screen. A page without a window stops playing, so the app only goes to the background.
     // Comes before the pages, whose own Back goes first.
-    BackHandler(plays) { activity?.moveTaskToBack(true) }
+    // The page chosen to come first is there again the next time.
+    BackHandler(plays || s.startAt != StartAt.TUBENEST) { onLeave(); activity?.moveTaskToBack(true) }
     val app = App.of(LocalContext.current)
     val frame = rememberFrameState()
     Box(Modifier.fillMaxSize()) {
@@ -47,10 +47,10 @@ fun Main(watch: Watch, s: AppSettings, player: PlayerState, onLink: (String) -> 
             Shell(s, player, place, { place = it }, onLink)
         }
         // Under the pages when it isn't open, because a video that is taken off the screen stalls.
-        WatchLayer(watch, app.tube, app.deck, app.mine, app.suggest, s, frame, onLink, { place = Place(Screen.LIBRARY) }, Modifier.zIndex(if (site == null) 0f else 2f))
+        WatchLayer(watch, app.tube, app.deck, app.mine, app.suggest, s, frame, onLink, { place = Place(Screen.LIBRARY) }, { place = Place() }, Modifier.zIndex(if (site == null) 0f else 2f))
         // Only where there is no other way to download what plays: beside the small song, and on the app's own pages.
         val moving by remember { derivedStateOf { watch.open != null && frame.moving } }
         val song = app.deck.queue?.site == Site.MUSIC
-        Box(Modifier.zIndex(3f)) { DownloadButton(watch, s.floatingDownload, site != null && (moving || !song || !frame.small), roomBelow(site, LocalWindowShape.current.rail), onLink) }
+        Box(Modifier.zIndex(3f)) { DownloadButton(watch, if (song) s.floatingDownload else s.floatingVideo, site != null && (moving || !song || !frame.small), roomBelow(site, LocalWindowShape.current.rail), onLink) }
     }
 }

@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -34,6 +35,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.tubenest.core.AdRules
 import app.tubenest.core.Site
 import app.tubenest.data.AppSettings
+import app.tubenest.data.Mine
 import app.tubenest.playback.rememberPlayerState
 import app.tubenest.tube.Item
 import app.tubenest.tube.Repeat
@@ -216,6 +218,45 @@ class WatchTest {
         until("small at the lower right again") { tagged("miniPlayer") && rests("miniPlayer") && place().center.x > root.center.x && place().center.y > root.center.y }
     }
 
+    @Test fun eachSiteHasItsOwnSettingsAndAWayToTheOther() {
+        test.runOnMainSync { app.watch.show(Site.YOUTUBE) }
+        rule.onNodeWithTag("switch").performClick()
+        until("Music") { app.watch.open == Site.MUSIC }
+        rule.onNodeWithContentDescription("YouTube Music settings").performClick()
+        until("its settings") { tagged("siteSettings") }
+        val key = app.mine.pauseKey(Mine.SEARCHES, Site.MUSIC)
+        rule.onNodeWithText("Pause search history").performClick()
+        until("paused") { key in app.mine.paused }
+        app.mine.searched(Site.MUSIC, "not to be kept")
+        Thread.sleep(500)
+        assertTrue("a paused history isn't added to", app.mine.everything(Site.MUSIC).value.orEmpty().none { it.title == "not to be kept" })
+        rule.onNodeWithText("Pause search history").performClick()
+        until("goes on") { key !in app.mine.paused }
+        back()
+        // Suggestions come with songs that can be played at once.
+        rule.onNodeWithText("Search").performClick()
+        rule.onNodeWithText("Type to search").performClick()
+        rule.onNodeWithTag("search").performTextInput("tum hi ho")
+        until("suggestions and songs") { shows("Edit tum hi ho") && tagged("song") }
+        back(); back()
+        back()
+        until("Back leads to TubeNest, not to YouTube") { app.watch.open == null }
+    }
+
+    @Test fun twoTapsOnTheCoverSkip() {
+        visit(Site.MUSIC, SONG)
+        until("song plays") { plays(SONG) }
+        rule.onNodeWithTag("songMini").performClick()
+        until("large") { top("songPage") == 0f }
+        val from = app.watch.playing.value!!.positionMs
+        rule.mainClock.autoAdvance = false // or the sign is gone before it can be looked at
+        rule.onNodeWithTag("doubleTap").performTouchInput { doubleClick(Offset(width * 0.8f, height / 2f)) }
+        rule.mainClock.advanceTimeBy(150)
+        rule.onNodeWithText("10 seconds").assertExists()
+        rule.mainClock.autoAdvance = true
+        until("skips", 4) { (app.watch.playing.value?.positionMs ?: 0) > from + 9_000 }
+    }
+
     @Test fun aSkipShowsItsSecondsOnTheBar() {
         watchLong()
         rule.onNodeWithTag("picture").performTouchInput { doubleClick(Offset(width * 0.85f, height / 2f)) }
@@ -299,15 +340,36 @@ class WatchTest {
         until("song plays") { plays(SONG) }
         rule.onNodeWithTag("songMini").performClick()
         until("who sings, and more songs") { (app.deck.queue?.items?.size ?: 0) > 5 && app.deck.queue!!.item.by.isNotEmpty() }
-        // Up with the queue: the player folds into a bar at the top.
+        // Half way up, the queue scrolls by itself, and the player stays usable above it.
         rule.onNodeWithContentDescription("Your queue").performClick()
-        until("queue") { tagged("queue") && top("songSheet") < 700 }
+        until("queue, half way up") { tagged("queue") && top("songSheet") > 700 && rests("songSheet") }
+        val half = top("songSheet")
+        fun low() = rule.onNodeWithContentDescription("Playing").fetchSemanticsNode().boundsInRoot.top
+        val row = low()
+        rule.onNodeWithTag("queue").performTouchInput { swipe(Offset(width / 2f, height * 0.3f), Offset(width / 2f, height * 0.2f), 400) }
+        until("the list goes up") { rule.onAllNodesWithContentDescription("Playing").fetchSemanticsNodes().isEmpty() || low() < row - 40 }
+        assertEquals("and the sheet stays", half, top("songSheet"), 2f)
+        rule.onNodeWithTag("queue").performTouchInput { swipe(Offset(width / 2f, height * 0.1f), Offset(width / 2f, height * 0.4f), 200) }
+        rule.waitForIdle()
+        assertEquals("also when the list is at its top", half, top("songSheet"), 2f)
+        // Another flavour of the mix.
+        until("flavours") { app.deck.tunes.size > 1 }
+        val after = app.deck.queue!!.items.drop(1).map { it.id }
+        rule.onNodeWithText(app.deck.tunes[1].label).performClick()
+        until("other songs follow") { app.deck.queue!!.items.drop(1).map { it.id } != after && app.deck.queue!!.item.id == SONG }
+        // Further up, the player folds into a bar at the top; pulled down, it is half way again.
+        rule.onNodeWithTag("songSheet").performTouchInput { swipe(Offset(width / 2f, 20f), Offset(width / 2f, 20f - half * 0.6f), 300) }
+        until("the whole queue") { top("songSheet") < 700 && rests("songSheet") }
+        rule.onNodeWithTag("songSheet").performTouchInput { swipe(Offset(width / 2f, 20f), Offset(width / 2f, half * 0.6f), 900) }
+        until("half way again") { rests("songSheet") && kotlin.math.abs(top("songSheet") - half) < 2f }
         back()
         until("queue closes, and the song stays large") { !tagged("queue") && top("songPage") == 0f }
         rule.onNodeWithTag("songPage").performTouchInput { swipeUp(height * 0.8f, height * 0.3f, 200) }
-        until("a swipe opens it too") { tagged("queue") && top("songSheet") < 700 }
+        until("a long swipe opens all of it") { tagged("queue") && top("songSheet") < 700 && rests("songSheet") }
         rule.onNodeWithTag("queue").performTouchInput { swipeDown(height * 0.1f, height * 0.8f, 200) }
-        until("and closes it, as the list is at its top") { !tagged("queue") }
+        until("and one down brings it lower, as the list is at its top") { top("songSheet") > 700 }
+        if (tagged("queue")) back()
+        until("closed") { !tagged("queue") }
         until("the song has lyrics") { rule.onAllNodesWithText("Lyrics").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Lyrics").performClick()
         until("lyrics, half way up") { tagged("lyrics") && top("songSheet") > 700 }

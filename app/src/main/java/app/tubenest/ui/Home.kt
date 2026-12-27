@@ -107,7 +107,7 @@ fun Home(
         { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pad), if (shape.short) Arrangement.Top else Arrangement.Center) { Hero(onLink, onWatch, showBrand = !shape.rail) } },
         { LazyColumn(Modifier.fillMaxSize(), list, contentPadding = pad, verticalArrangement = Arrangement.spacedBy(12.dp)) { lists() } },
     ) else LazyColumn(Modifier.fillMaxSize(), list, contentPadding = pad, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item("hero") { Hero(onLink, onWatch, showBrand = !shape.rail) }
+        item("hero") { Hero(onLink, onWatch, showBrand = !shape.rail && !shape.short) }
         lists()
     }
 }
@@ -157,8 +157,8 @@ private fun Hero(onLink: (String) -> Unit, onWatch: (Site) -> Unit, showBrand: B
             Spacer(Modifier.width(12.dp))
             Text("TubeNest", style = MaterialTheme.typography.titleLarge)
         }
-        Text("Watch it here,\nkeep what you like", style = MaterialTheme.typography.displaySmall)
-        Spacer(Modifier.height(18.dp))
+        Text("Watch it here,\nkeep what you like", style = if (LocalWindowShape.current.short) MaterialTheme.typography.titleLarge else MaterialTheme.typography.displaySmall)
+        Spacer(Modifier.height(if (LocalWindowShape.current.short) 10.dp else 18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SiteTile(Site.YOUTUBE, Icons.Rounded.SmartDisplay, Color(0xFFD32F2F), Modifier.weight(1f)) { onWatch(Site.YOUTUBE) }
             SiteTile(Site.MUSIC, Icons.Rounded.MusicNote, Color(0xFF8E24AA), Modifier.weight(1f)) { onWatch(Site.MUSIC) }

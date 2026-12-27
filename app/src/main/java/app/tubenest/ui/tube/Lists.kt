@@ -1,5 +1,13 @@
 package app.tubenest.ui.tube
 
+import app.tubenest.ui.RAIL
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.foundation.background
@@ -109,17 +117,42 @@ fun LoadMore(list: LazyListState, feed: FeedState) = LaunchedEffect(list, feed) 
     snapshotFlow { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) to list.layoutInfo.totalItemsCount }.distinctUntilChanged().collect { (last, all) -> if (all > 0 && last >= all - 5) feed.more() }
 }
 
-/** All shelves of a feed. [wide] shows videos in large, otherwise in rows. */
-fun LazyListScope.shelves(feed: Feed, actions: Actions, wide: Boolean, shorts: Boolean, cards: Boolean = false) {
+/** All shelves of a feed. [wide] shows videos in large, otherwise in rows. Entries of one kind share a line where [columns] allow it. */
+fun LazyListScope.shelves(feed: Feed, actions: Actions, wide: Boolean, shorts: Boolean, cards: Boolean = false, columns: Int = 1) {
     feed.shelves.forEachIndexed { n, shelf ->
         val items = shelf.items.filter { shorts || it.what != What.SHORT }.distinctBy { it.what to it.id }
         if (items.isEmpty()) return@forEachIndexed
         if (shelf.title.isNotEmpty()) item("t$n", "title") { Text(shelf.title, Modifier.padding(12.dp, 18.dp, 12.dp, 8.dp), style = MaterialTheme.typography.titleLarge) }
         if (shelf.layout == Layout.ROW) item("r$n", "row") {
             LazyRow(Modifier.padding(bottom = 16.dp), contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(items, { "${it.what} ${it.id}" }) { ShortCard(it, actions) } }
-        } else items(items, { "$n ${it.what} ${it.id}" }, { if (it.what == What.VIDEO && wide) "large" else it.what }) { if (cards && it.what == What.VIDEO) HomeCard(it, actions) else Entry(it, actions, wide) }
+        } else items(lines(items, columns), { "$n ${it.first().what} ${it.first().id}" }, { if (it.first().what == What.VIDEO && wide) "large" else it.first().what }) { line ->
+            Line(line, columns) { if (cards && it.what == What.VIDEO) HomeCard(it, actions) else Entry(it, actions, wide) }
+        }
     }
     if (feed.next != null) item("more", "more") { Box(Modifier.fillMaxWidth().padding(20.dp), Alignment.Center) { CircularProgressIndicator(Modifier.size(28.dp), MaterialTheme.colorScheme.onSurfaceVariant, strokeWidth = 3.dp) } }
+}
+
+/** Up to [columns] entries of the same kind in one line, in their order. */
+fun lines(items: List<Item>, columns: Int): List<List<Item>> = buildList<MutableList<Item>> {
+    for (i in items) if (lastOrNull()?.let { it.size < columns && it[0].what == i.what } == true) last() += i else add(mutableListOf(i))
+}
+
+@Composable
+fun Line(items: List<Item>, columns: Int, one: @Composable (Item) -> Unit) = if (columns == 1) one(items[0]) else Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+    items.forEach { Box(Modifier.weight(1f).padding(horizontal = 4.dp)) { one(it) } }
+    repeat(columns - items.size) { Spacer(Modifier.weight(1f)) }
+}
+
+/** The bar at the side, where the window is wide or too low for one at the bottom. */
+@Composable
+fun SideBar(back: Color, tabs: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxHeight().background(back).navigationBarsPadding().width(RAIL).verticalScroll(rememberScrollState()).padding(vertical = 8.dp).testTag("sideBar"), content = tabs)
+
+@Composable
+fun SideTab(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) = Column(
+    Modifier.fillMaxWidth().height(64.dp).clickable(role = Role.Tab, onClick = onClick).semantics(mergeDescendants = true) { this.selected = selected }, Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
+) {
+    Icon(icon, null, Modifier.size(24.dp))
+    Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
 }
 
 @Composable
@@ -229,7 +262,7 @@ fun Chips(chips: List<Chip>, selected: String?, modifier: Modifier = Modifier, o
 
 /** Grey shapes where the videos will be. */
 @Composable
-fun Skeleton(wide: Boolean) = Column(Modifier.fillMaxWidth()) {
+fun Skeleton(wide: Boolean, columns: Int = 1): Unit = if (columns > 1) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) { repeat(columns) { Box(Modifier.weight(1f).padding(horizontal = 4.dp)) { Skeleton(wide) } } } else Column(Modifier.fillMaxWidth()) {
     val grey = MaterialTheme.colorScheme.surfaceVariant
     repeat(if (wide) 3 else 7) {
         if (wide) {

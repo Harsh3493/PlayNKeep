@@ -1,6 +1,7 @@
 package app.tubenest.ui
 
 import android.app.Activity
+import androidx.activity.compose.LocalActivity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -112,7 +113,7 @@ fun TubeNestTheme(settings: AppSettings, content: @Composable () -> Unit) {
         ThemeMode.DARK -> true
     }
     val view = LocalView.current
-    val window = (LocalContext.current as? Activity)?.window
+    val window = LocalActivity.current?.window
     if (window != null) SideEffect {
         WindowCompat.getInsetsController(window, view).apply {
             isAppearanceLightStatusBars = !dark

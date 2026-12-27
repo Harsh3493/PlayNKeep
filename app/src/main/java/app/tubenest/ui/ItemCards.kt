@@ -12,7 +12,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,7 +30,6 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -73,7 +71,7 @@ fun ActiveCard(item: DownloadItem, modifier: Modifier = Modifier) {
     // Each card listens to its own download only, ten times a second at most, so the rest of the screen stays still.
     val live by remember(item.id) {
         queue.live.map { it[item.id] }.distinctUntilChanged().conflate().transform { emit(it); delay(100) }
-    }.collectAsStateWithLifecycle(queue.live.value[item.id])
+    }.collectAsStateWithLifecycle(remember(item.id) { queue.live.value[item.id] })
     val c = MaterialTheme.colorScheme
     val failed = item.status == Status.FAILED
     val running = item.status == Status.RUNNING

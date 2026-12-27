@@ -1,5 +1,6 @@
 package app.tubenest.ui.music
 
+import app.tubenest.ui.WindowShape
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -84,11 +85,11 @@ fun Item.under() = listOf(by, info).filter { it.isNotEmpty() }.joinToString(" â€
 /** 72 dp, with a 56 dp cover. [now] marks what plays. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun SongRow(item: Item, now: Boolean, modifier: Modifier = Modifier, number: Int? = null, onMenu: () -> Unit, onClick: () -> Unit) = Row(
-    modifier.fillMaxWidth().combinedClickable(onLongClick = onMenu, onClick = onClick).heightIn(min = 72.dp).padding(start = 16.dp).testTag("song"), verticalAlignment = Alignment.CenterVertically,
+fun SongRow(item: Item, now: Boolean, modifier: Modifier = Modifier, number: Int? = null, tight: Boolean = false, onMenu: () -> Unit, onClick: () -> Unit) = Row(
+    modifier.fillMaxWidth().combinedClickable(onLongClick = onMenu, onClick = onClick).heightIn(min = if (tight) 64.dp else 72.dp).padding(start = 16.dp).testTag("song"), verticalAlignment = Alignment.CenterVertically,
 ) {
     if (number != null) Box(Modifier.width(32.dp)) { if (now) Icon(Icons.Rounded.GraphicEq, "Playing", Modifier.size(20.dp)) else Text("$number", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
-    else Box(Modifier.size(56.dp), Alignment.Center) {
+    else Box(Modifier.size(if (tight) 48.dp else 56.dp), Alignment.Center) {
         Cover(item.image, Modifier.fillMaxSize(), if (item.what == What.ARTIST) CircleShape else RoundedCornerShape(4.dp))
         if (now) Box(Modifier.fillMaxSize().background(Color(0x99000000), RoundedCornerShape(4.dp)), Alignment.Center) { Icon(Icons.Rounded.GraphicEq, "Playing", tint = Color.White) }
     }
@@ -133,7 +134,7 @@ fun Outlined(text: String, onClick: () -> Unit) = Box(
 ) { Text(text, style = MaterialTheme.typography.labelLarge) }
 
 /** Every shelf of an answer the way YouTube Music lays it out. [numbered] is for albums, whose songs all have the same cover. */
-fun LazyListScope.musicShelves(feed: Feed, now: String?, actions: MusicActions, numbered: Boolean = false) {
+fun LazyListScope.musicShelves(feed: Feed, now: String?, actions: MusicActions, numbered: Boolean = false, shape: WindowShape = WindowShape(400.dp, 800.dp, null)) {
     feed.shelves.forEachIndexed { n, shelf ->
         if (shelf.items.isEmpty()) return@forEachIndexed
         val songs = shelf.items.filter { it.playable }
@@ -153,16 +154,24 @@ fun LazyListScope.musicShelves(feed: Feed, now: String?, actions: MusicActions, 
             }
             Layout.GRID -> {
                 val genres = shelf.items.any { it.what == What.GENRE }
-                items(shelf.items.chunked(2), contentType = { "grid" }) { two ->
+                val across = if (genres) shape.columns(220.dp, 5, 2) else shape.columns(180.dp, 6, 2)
+                items(shelf.items.chunked(across), contentType = { "grid" }) { two ->
                     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (genres) 6.dp else 10.dp)) {
-                        val wide = (maxWidth - 16.dp) / 2
+                        val wide = (maxWidth - 16.dp * (across - 1)) / across
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { two.forEach { i -> if (genres) GenreTile(i, Modifier.width(wide)) { actions.open(i, null) } else Tile(i, wide, { actions.menu(i) }) { actions.open(i, null) } } }
                     }
                 }
             }
-            Layout.LIST -> items(shelf.items.size, { "$n $it ${shelf.items[it].id}" }, { "song" }) { i ->
-                val item = shelf.items[i]
-                SongRow(item, item.id == now, number = if (numbered) i + 1 else null, onMenu = { actions.menu(item) }) { actions.open(item, songs.takeIf { numbered || feed.header != null }) }
+            Layout.LIST -> {
+                val across = shape.columns(400.dp, 3)
+                items((shelf.items.size + across - 1) / across, { "$n $it ${shelf.items[it * across].id}" }, { "song" }) { line ->
+                    Row {
+                        for (i in line * across until (line + 1) * across) Box(Modifier.weight(1f)) {
+                            val item = shelf.items.getOrNull(i) ?: return@Box
+                            SongRow(item, item.id == now, number = if (numbered) i + 1 else null, onMenu = { actions.menu(item) }) { actions.open(item, songs.takeIf { numbered || feed.header != null }) }
+                        }
+                    }
+                }
             }
         }
     }

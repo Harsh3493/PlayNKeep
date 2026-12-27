@@ -1,6 +1,6 @@
 package app.tubenest.ui
 
-import android.app.Activity
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -35,13 +34,21 @@ data class WindowShape(
     val rail = width >= 600.dp || (height < 480.dp && width > height)
     val twoPane = width >= 720.dp || hinge != null
     val short = height < 480.dp
+    /** Room for a video with the next ones beside it, as YouTube has it on tablets. */
+    val beside = width >= 840.dp && width > height
+
+    /** How many entries of about [each] fit next to each other, beside the rail. */
+    fun columns(each: Dp, most: Int, least: Int = 1): Int = ((if (rail) width - RAIL else width) / each).toInt().coerceIn(least, most)
 }
+
+/** The width of the bar at the side of the two look-alikes. */
+val RAIL = 80.dp
 
 val LocalWindowShape = compositionLocalOf { WindowShape(400.dp, 800.dp, null) }
 
 @Composable
 fun rememberHinge(): Rect? {
-    val activity = LocalContext.current as? Activity ?: return null
+    val activity = LocalActivity.current ?: return null
     val hinge by produceState<Rect?>(null, activity) {
         WindowInfoTracker.getOrCreate(activity).windowLayoutInfo(activity).collect { info ->
             value = info.displayFeatures.filterIsInstance<FoldingFeature>()

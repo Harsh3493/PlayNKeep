@@ -7,7 +7,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -83,11 +82,7 @@ fun DownloadButton(watch: Watch, on: Boolean, hidden: Boolean, above: Dp, onDown
  * On the app's own pages it rests at the top, away from the buttons of running downloads.
  */
 fun roomBelow(site: Site?, rail: Boolean): Dp = when {
-    site != null -> (if (site == Site.MUSIC) 64.dp else 48.dp) + 68.dp
+    site != null -> (if (rail) 0.dp else if (site == Site.MUSIC) 64.dp else 48.dp) + 68.dp
     rail -> 84.dp
     else -> Dp.Infinity
 }
-
-val COVER_TOP = 64.dp
-/** As wide as YouTube Music has it, but smaller on short screens, where the buttons need the room. */
-fun coverSide(width: Dp, height: Dp): Dp = minOf(width - 56.dp, height - 484.dp, 528.dp).coerceAtLeast(120.dp)

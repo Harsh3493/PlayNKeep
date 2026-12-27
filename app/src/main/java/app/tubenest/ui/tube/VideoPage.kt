@@ -1,5 +1,11 @@
 package app.tubenest.ui.tube
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.lazy.LazyListScope
+import app.tubenest.ui.LocalWindowShape
 import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Velocity
@@ -24,7 +30,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,7 +47,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ThumbUp
@@ -79,33 +83,41 @@ import java.io.IOException
 /** What the person did with a video on this phone. */
 class Marks(val liked: Boolean, val subscribed: Boolean, val onLike: () -> Unit, val onSubscribe: (Item) -> Unit, val onShare: () -> Unit, val onDownload: () -> Unit)
 
-/** Everything under the picture. */
+/** Everything around the picture: below [under], or beside a picture of the width [beside] in wide windows. */
 @Composable
-fun VideoPage(deck: Deck, tube: Tube, actions: Actions, marks: Marks, bottom: Dp, shorts: Boolean, front: Boolean, modifier: Modifier = Modifier) {
+fun VideoPage(deck: Deck, tube: Tube, actions: Actions, marks: Marks, bottom: Dp, shorts: Boolean, front: Boolean, modifier: Modifier = Modifier, under: Dp = 0.dp, beside: Dp? = null) {
     val q = deck.queue ?: return
     val about = deck.about
     val item = q.item
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val shape = LocalWindowShape.current
     val related = remember(about) { about?.let { a -> FeedState(scope, { a.related }, { tube.more(Site.YOUTUBE, "next", it) }) } }
     var details by remember(item.id) { mutableStateOf(false) }
     var comments by remember(item.id) { mutableStateOf(false) }
     LaunchedEffect(item.id) { list.scrollToItem(0) }
     if (related != null) LoadMore(list, related)
-    Box(modifier.fillMaxSize().clipToBounds().background(MaterialTheme.colorScheme.background).testTag("videoPage")) {
-        LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = bottom)) {
-            item("head") { Head(item, about, marks, actions, { details = true }, { comments = true }) }
-            // The rest of a playlist comes before suggestions.
-            if (q.list != null && q.items.size > 1) {
-                item("list") { Text(q.name.ifEmpty { "Playlist" } + "  ·  ${q.at + 1}/${q.items.size}", Modifier.padding(12.dp, 12.dp, 12.dp, 4.dp), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                itemsIndexed(q.items.drop(q.at + 1).take(20), { i, v -> "q$i ${v.id}" }) { i, v -> VideoRow(v, Actions({ deck.jump(q.at + 1 + i) }, actions.channel, actions.menu)) }
-            }
-            val feed = related?.feed
-            if (feed != null) shelves(feed, actions, true, shorts) else item("wait") { Skeleton(true) }
+    fun LazyListScope.next(wide: Boolean) {
+        // The rest of a playlist comes before suggestions.
+        if (q.list != null && q.items.size > 1) {
+            item("list") { Text(q.name.ifEmpty { "Playlist" } + "  ·  ${q.at + 1}/${q.items.size}", Modifier.padding(12.dp, 12.dp, 12.dp, 4.dp), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            itemsIndexed(q.items.drop(q.at + 1).take(20), { i, v -> "q$i ${v.id}" }) { i, v -> VideoRow(v, Actions({ deck.jump(q.at + 1 + i) }, actions.channel, actions.menu)) }
         }
-        // Over this page only, so that the video stays in sight.
-        if (details && about != null) Under(front, { details = false }) { Description(about, bottom, it) }
-        if (comments && about?.comments != null) Under(front, { comments = false }) { CommentsList(tube, about.comments, about.commentCount, bottom, it) }
+        val feed = related?.feed
+        val columns = if (wide) shape.columns(300.dp, 3) else 1
+        if (feed != null) shelves(feed, actions, wide, shorts, columns = columns) else item("wait") { Skeleton(wide, columns) }
+    }
+    val head = @Composable { Head(item, about, marks, actions, { details = true }, { comments = true }) }
+    val back = MaterialTheme.colorScheme.background
+    Row(modifier.fillMaxSize().testTag("videoPage")) {
+        Box((if (beside != null) Modifier.width(beside) else Modifier.weight(1f)).fillMaxHeight().padding(top = under).clipToBounds().background(back)) {
+            if (beside != null) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = bottom)) { head() }
+            else LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = bottom)) { item("head") { head() }; next(true) }
+            // Over this page only, so that the video stays in sight.
+            if (details && about != null) Under(front, { details = false }) { Description(about, bottom, it) }
+            if (comments && about?.comments != null) Under(front, { comments = false }) { CommentsList(tube, about.comments, about.commentCount, bottom, it) }
+        }
+        if (beside != null) LazyColumn(Modifier.weight(1f).fillMaxHeight().background(back).statusBarsPadding().testTag("beside"), list, PaddingValues(bottom = bottom)) { next(false) }
     }
 }
 
@@ -147,7 +159,7 @@ private fun Head(item: Item, about: About?, marks: Marks, actions: Actions, onDe
 }
 
 @Composable
-private fun Sign(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) = Box(Modifier.size(44.dp, 48.dp).clip(CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick), Alignment.Center) { Icon(icon, label, Modifier.size(24.dp)) }
+private fun Sign(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) = Box(Modifier.size(if (LocalWindowShape.current.width < 350.dp) 36.dp else 44.dp, 48.dp).clip(CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick), Alignment.Center) { Icon(icon, label, Modifier.size(24.dp)) }
 
 /** Comes up over the page under the video. Pulled down, by its head or by a list that is at its top, it goes again. */
 @Composable

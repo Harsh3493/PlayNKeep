@@ -51,8 +51,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -128,7 +126,7 @@ fun Shell(settings: AppSettings, player: PlayerState, place: Place, onPlace: (Pl
         }
     } else Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
         // Only whether, not what: the position changes every second, and the pages needn't be drawn again for that.
-        val watching by remember { app.watch.playing.map { it != null }.distinctUntilChanged() }.collectAsStateWithLifecycle(app.watch.playing.value != null)
+        val watching by remember { app.watch.playing.map { it != null }.distinctUntilChanged() }.collectAsStateWithLifecycle(remember { app.watch.playing.value != null })
         val hasPlayer = watching || player.item != null && !player.isVideo
         val glass = LocalGlass.current
         val source = rememberGlassSource()

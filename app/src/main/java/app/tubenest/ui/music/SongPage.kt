@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,6 +40,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
@@ -88,7 +88,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -107,7 +109,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
@@ -119,6 +120,7 @@ import app.tubenest.tube.Deck
 import app.tubenest.tube.Item
 import app.tubenest.tube.Repeat
 import app.tubenest.tube.Tube
+import app.tubenest.ui.player.DoubleTap
 import app.tubenest.ui.player.FrameState
 import app.tubenest.ui.player.SeekBar
 import app.tubenest.ui.player.clock
@@ -141,26 +143,31 @@ private val MINI_COVER = 48.dp
 private val MINI_EDGE = 16.dp
 private val Grey = Color(0xFFAAAAAA)
 
-/** Up to here the cover grows and the buttons move up with the sheet; from here on the player folds into the small bar at the top. Lyrics stop here. */
+/** Up to here the cover grows and the buttons move up with the sheet; from here on the player folds into the small bar at the top. The sheet rests here, too. */
 private const val HALF = 0.4f
 
 private enum class Part { QUEUE, LYRICS }
 
-/** The sheet at the player's lower edge: 0 only its handle shows, 1 it reaches up to the small bar. */
+/** The sheet at the player's lower edge: 0 only its handle shows, [HALF] the player stays usable above it, 1 it reaches up to the small bar. */
 @Stable
 private class SheetState(private val scope: CoroutineScope) {
     private val at = Animatable(0f)
     var part by mutableStateOf(Part.QUEUE)
     var way = 1f
     val up get() = at.value
+    /** Where it stops first: half-way, or all the way up where there is no room for half. */
+    var first = HALF
+    /** Where it stands or is on its way to. */
+    var rest by mutableFloatStateOf(0f)
+        private set
     fun drag(px: Float) { scope.launch { at.snapTo((at.value - px / way).coerceIn(0f, 1f)) } }
-    fun go(to: Float, velocity: Float = 0f) { scope.launch { at.animateTo(to, spring(Spring.DampingRatioNoBouncy, 420f), velocity) } }
+    fun go(to: Float, velocity: Float = 0f) { rest = to; scope.launch { at.animateTo(to, spring(Spring.DampingRatioNoBouncy, 420f), velocity) } }
     fun close() = go(0f)
-    fun shut() { scope.launch { at.snapTo(0f) } }
+    fun shut() { rest = 0f; scope.launch { at.snapTo(0f) } }
 
     /** [velocity] in pixels, downwards. */
     fun release(velocity: Float) {
-        val stops = if (part == Part.LYRICS) listOf(0f, HALF, 1f) else listOf(0f, 1f)
+        val stops = listOf(0f, first, 1f).distinct()
         val now = at.value
         go(
             when {
@@ -177,7 +184,7 @@ private class SheetState(private val scope: CoroutineScope) {
  * [picture] shows the video in place of the cover. Everything that moves is laid out once and only drawn elsewhere.
  */
 @Composable
-fun BoxScope.SongPage(watch: Watch, deck: Deck, tube: Tube, state: FrameState, now: Playing?, marks: SongMarks, actions: MusicActions, way: Float, bar: Float, height: Float, coverSide: Dp, coverTop: Dp, picture: Boolean, hasPicture: Boolean, onPicture: (Boolean) -> Unit) {
+fun BoxScope.SongPage(watch: Watch, deck: Deck, tube: Tube, state: FrameState, now: Playing?, marks: SongMarks, actions: MusicActions, way: Float, bar: Float, height: Float, shape: SongShape, picture: Boolean, hasPicture: Boolean, onPicture: (Boolean) -> Unit) {
     val q = deck.queue ?: return
     val item = q.item
     val scope = rememberCoroutineScope()
@@ -219,34 +226,47 @@ fun BoxScope.SongPage(watch: Watch, deck: Deck, tube: Tube, state: FrameState, n
         val under = WindowInsets.navigationBars.getBottom(density).toFloat()
         fun px(d: Dp) = with(density) { d.toPx() }
         fun dp(p: Float) = with(density) { p.toDp() }
-        val closedTop = height - under - px(84.dp)
+        val still = shape.still
+        sheet.first = if (still) 1f else HALF
+        val coverSide = shape.cover
+        val half = px(shape.half)
+        val closedTop = height - under - px(shape.peek)
         val openTop = top + px(MUSIC_MINI)
         sheet.way = closedTop - openTop
         fun sheetTop() = lerp(closedTop, openTop, sheet.up)
         val halfTop = lerp(closedTop, openTop, HALF)
         val side = px(coverSide)
-        val coverY = top + px(coverTop)
+        val coverY = px(shape.coverY)
         // How wide the cover gets on the way, and where.
         val grown = minOf(w, halfTop - px(104.dp))
-        val grownY = halfTop - px(128.dp) - grown
-        val titleY = coverY + side + minOf(px(24.dp), (closedTop - px(136.dp) - coverY - side - px(100.dp)) / 2)
-        fun early() = (sheet.up / HALF).coerceAtMost(1f)
-        fun late() = ((sheet.up - HALF) / (1f - HALF)).coerceIn(0f, 1f)
-        val narrow = Modifier.align(Alignment.TopCenter).widthIn(max = 560.dp).fillMaxWidth()
+        val grownY = halfTop - px(105.dp) - grown
+        val whole = grown >= w - 1f
+        val titleY = if (still) px(shape.title) else coverY + side + minOf(px(24.dp), (closedTop - px(136.dp) - coverY - side - px(100.dp)) / 2)
+        fun early() = if (still) 0f else (sheet.up / HALF).coerceAtMost(1f)
+        fun late() = if (still) sheet.up else ((sheet.up - HALF) / (1f - HALF)).coerceIn(0f, 1f)
+        /** How much of the queue can be seen. */
+        fun shown() = (sheet.up / HALF).coerceAtMost(1f)
+        /** How much the cover melts into the page, above and below. */
+        fun melt() = ((early() - 0.5f) * 2f).coerceAtLeast(0f) * (1f - late() * 5f).coerceIn(0f, 1f)
+        val row = Modifier.align(if (shape.sideways) Alignment.TopStart else Alignment.TopCenter).then(if (shape.sideways) Modifier.width(shape.half) else Modifier.widthIn(max = 560.dp).fillMaxWidth())
+        val narrow = if (shape.sideways) Modifier.align(Alignment.TopStart).padding(start = shape.half).widthIn(max = 560.dp).fillMaxWidth() else row
 
-        Covers(deck, q, state.small || open || !picture, Modifier.fillMaxWidth().height(coverSide).graphicsLayer {
+        Covers(watch, deck, q, state.small || open || !picture, Modifier.width(shape.half).height(coverSide).graphicsLayer {
             val p = state.progress
             val s: Float
             val x: Float
             val y: Float
-            val left = (w - side) / 2
+            val left = (half - side) / 2
+            val rests = px(shape.coverX)
+            // Its neighbours must not come over the buttons beside it.
+            clip = shape.sideways && p == 0f && sheet.up == 0f
             if (p > 0f) {
                 s = lerp(1f, px(MINI_COVER) / side, p)
-                x = lerp(left, px(MINI_EDGE), p)
+                x = lerp(rests, px(MINI_EDGE), p)
                 y = lerp(coverY, px(MUSIC_MINI - 2.dp - MINI_COVER) / 2, p)
             } else {
                 s = lerp(lerp(side, grown, early()), px(MINI_COVER), late()) / side
-                x = lerp(lerp(left, (w - grown) / 2, early()), px(MINI_EDGE), late())
+                x = lerp(lerp(rests, (w - grown) / 2, early()), px(MINI_EDGE), late())
                 y = lerp(lerp(coverY, grownY, early()), top + px((MUSIC_MINI - MINI_COVER) / 2), late())
             }
             transformOrigin = TransformOrigin(0f, 0f)
@@ -254,12 +274,9 @@ fun BoxScope.SongPage(watch: Watch, deck: Deck, tube: Tube, state: FrameState, n
             scaleY = s
             translationX = x - left * s
             translationY = y
-        }, coverSide)
-        // So that the title can be read on the cover.
-        if (open) Box(Modifier.fillMaxWidth().height(dp(grown * 0.5f)).graphicsLayer { translationY = grownY + grown * 0.5f; alpha = early() * (1f - late() * 8f).coerceIn(0f, 1f) }.background(Brush.verticalGradient(listOf(Color.Transparent, deep(shade)))))
-
+        }, coverSide, ::melt) { if (whole) 1f - early() * (1f - late()) else 1f }
         // The upper row.
-        Box(narrow.graphicsLayer { translationY = top; alpha = leaving(state) * (1f - late() * 2f).coerceIn(0f, 1f) }.height(48.dp).padding(horizontal = 8.dp)) {
+        Box(row.graphicsLayer { translationY = top; alpha = leaving(state) * (1f - late() * 2f).coerceIn(0f, 1f) }.height(48.dp).padding(horizontal = 8.dp)) {
             Tap(Icons.Rounded.KeyboardArrowDown, "Minimise", 48.dp, 30.dp) { if (sheet.up > 0f) sheet.close() else state.shrink() }
             Row(Modifier.align(Alignment.Center).height(36.dp).clip(CircleShape).background(Color(0x1FFFFFFF))) {
                 Way(Icons.Outlined.Headphones, "Song", !picture, hasPicture) { onPicture(false) }
@@ -268,7 +285,7 @@ fun BoxScope.SongPage(watch: Watch, deck: Deck, tube: Tube, state: FrameState, n
             Box(Modifier.align(Alignment.CenterEnd)) { Tap(Icons.Rounded.MoreVert, "More", 48.dp, 24.dp, onClick = marks.onMenu) }
         }
 
-        Column(narrow.graphicsLayer { translationY = lerp(titleY, halfTop - px(191.dp), early()); alpha = leaving(state) * (1f - late() * 5f).coerceIn(0f, 1f) }.padding(horizontal = 20.dp)) {
+        Column(narrow.graphicsLayer { translationY = lerp(titleY, halfTop - px(194.dp), early()); alpha = leaving(state) * (1f - late() * 5f).coerceIn(0f, 1f) }.padding(start = if (shape.low) 80.dp else 20.dp, end = 20.dp)) {
             Row(Modifier.clip(RoundedCornerShape(6.dp)).clickable(item.byId != null) { marks.onArtist() }, verticalAlignment = Alignment.CenterVertically) {
                 Text(item.title, Modifier.weight(1f, fill = false).basicMarquee(), Color.White, style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold), maxLines = 1)
                 if (item.byId != null) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.padding(start = 4.dp).size(24.dp), Grey)
@@ -276,14 +293,14 @@ fun BoxScope.SongPage(watch: Watch, deck: Deck, tube: Tube, state: FrameState, n
             Text(item.by, color = Grey, style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 19.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
 
-        Row(narrow.graphicsLayer { translationY = titleY + px(70.dp) - (closedTop - sheetTop()); alpha = leaving(state) * (1f - sheet.up * 5f).coerceIn(0f, 1f) }.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp)) {
+        if (!shape.bare) Row(narrow.graphicsLayer { translationY = if (still) px(shape.marks) else titleY + px(70.dp) - (closedTop - sheetTop()); alpha = leaving(state) * (1f - sheet.up * 5f).coerceIn(0f, 1f) }.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp)) {
             Row(Modifier.height(36.dp).clip(CircleShape).background(PILL), verticalAlignment = Alignment.CenterVertically) {
                 Mark(if (marks.liked) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp, if (marks.liked) "Liked" else "Like", Color.Transparent, marks.onLike)
                 Box(Modifier.size(1.dp, 22.dp).background(Color(0x33FFFFFF)))
                 // As in the original, what isn't liked is also left.
                 Box(Modifier.fillMaxHeight().width(48.dp).clickable(role = Role.Button) { if (marks.liked) marks.onLike(); deck.skip(1) }, Alignment.Center) { Icon(Icons.Outlined.ThumbDown, "Dislike", Modifier.size(20.dp), Color.White) }
             }
-            if (deck.song?.lyrics != null) Mark(Icons.Rounded.FormatQuote, "Lyrics", PILL) { sheet.part = Part.LYRICS; sheet.go(HALF) }
+            if (deck.song?.lyrics != null) Mark(Icons.Rounded.FormatQuote, "Lyrics", PILL) { sheet.part = Part.LYRICS; sheet.go(sheet.first) }
             Mark(Icons.Outlined.Download, "Download", PILL, marks.onDownload)
             Mark(Icons.AutoMirrored.Outlined.PlaylistAdd, "Save", PILL, marks.onSave)
             Mark(Icons.Outlined.Share, "Share", PILL, marks.onShare)
@@ -292,7 +309,7 @@ fun BoxScope.SongPage(watch: Watch, deck: Deck, tube: Tube, state: FrameState, n
         Column(narrow.graphicsLayer {
             val gone = (1f - late() * 6f).coerceIn(0f, 1f)
             // Not under the finger once it can't be seen.
-            translationY = if (gone == 0f) height * 2 else sheetTop() - px(136.dp)
+            translationY = if (gone == 0f) height * 2 else if (still) px(shape.controls) else sheetTop() - px(136.dp) + px(8.dp) * early()
             alpha = leaving(state) * gone
         }) {
             Column(Modifier.height(40.dp).padding(horizontal = 20.dp)) {
@@ -326,32 +343,42 @@ fun BoxScope.SongPage(watch: Watch, deck: Deck, tube: Tube, state: FrameState, n
 
         Column(
             Modifier.fillMaxWidth().height(dp(height - openTop)).graphicsLayer { translationY = sheetTop(); alpha = leaving(state) }.clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-                .drawBehind { drawRect(sheetShade(shade), alpha = if (sheet.part == Part.LYRICS) late() else sheet.up) }.testTag("songSheet"),
+                .drawBehind { drawRect(sheetShade(shade), alpha = late()) }.testTag("songSheet"),
         ) {
-            Column(Modifier.fillMaxWidth().clickable(!open, onClickLabel = "Open the queue") { sheet.part = Part.QUEUE; sheet.go(1f) }.semantics { contentDescription = "Your queue" }, horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth().clickable(!open, onClickLabel = "Open the queue") { sheet.part = Part.QUEUE; sheet.go(sheet.first) }.semantics { contentDescription = "Your queue" }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.padding(vertical = 6.dp).size(40.dp, 4.dp).background(Color(0x66FFFFFF), CircleShape))
                 val name = q.name.ifEmpty { q.items.first().title + " mix" }
                 Box(Modifier.fillMaxWidth().height(if (sheet.part == Part.QUEUE) 48.dp else 8.dp)) {
                     if (sheet.part == Part.QUEUE) {
                         Text(name, Modifier.align(Alignment.Center).padding(horizontal = 48.dp).graphicsLayer { alpha = (1f - sheet.up * 8f).coerceIn(0f, 1f) }, Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (open) Row(Modifier.fillMaxSize().graphicsLayer { alpha = (sheet.up * 5f).coerceAtMost(1f) }.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (open) Row(Modifier.fillMaxSize().graphicsLayer { alpha = shown() }.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(name, Modifier.weight(1f), Color.White, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Tap(Icons.AutoMirrored.Outlined.PlaylistAdd, "Save to playlist", 48.dp, 26.dp, onClick = marks.onSave)
                         }
                     }
                 }
             }
-            if (open) Box(Modifier.fillMaxSize().graphicsLayer { alpha = (sheet.up * 5f).coerceAtMost(1f) }.nestedScroll(remember(sheet) { Pull(sheet) })) {
+            if (open && sheet.part == Part.QUEUE && deck.tunes.size > 1) Row(Modifier.fillMaxWidth().graphicsLayer { alpha = shown() }.horizontalScroll(rememberScrollState()).padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 16.dp).testTag("tunes"), Arrangement.spacedBy(8.dp)) {
+                for (t in deck.tunes.drop(1)) {
+                    val on = t == deck.tune
+                    Box(Modifier.height(32.dp).clip(RoundedCornerShape(8.dp)).background(if (on) Color.White else PILL).selectable(on, role = Role.Tab) { deck.tune(t) }.padding(horizontal = 16.dp), Alignment.Center) { Text(t.label, color = if (on) Color.Black else Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+                }
+            }
+            if (open) Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown() }.nestedScroll(remember(sheet) { Pull(sheet) })) {
                 when (sheet.part) {
-                    Part.QUEUE -> Queue(deck, q, actions, sheetShade(shade), row(shade), dp(under) + 24.dp)
-                    Part.LYRICS -> Lyrics(deck, tube, dp(halfTop - openTop + under) + 24.dp)
+                    Part.QUEUE -> {
+                        // At half height, the last ones must come up into sight as well.
+                        val low by remember { derivedStateOf { sheet.up < 0.7f } }
+                        Queue(deck, q, actions, sheetShade(shade), row(shade), ::late, !still && sheet.rest == HALF, dp(under + if (low && !still) halfTop - openTop else 0f) + 24.dp)
+                    }
+                    Part.LYRICS -> Lyrics(deck, tube, dp(under + if (still) 0f else halfTop - openTop) + 24.dp)
                 }
             }
         }
     }
 }
 
-/** The list moves the sheet when it can't scroll itself. */
+/** The list moves the sheet when it can't scroll itself. At half height, the queue only ever scrolls; there the handle moves the sheet. */
 private class Pull(private val sheet: SheetState) : NestedScrollConnection {
     private var pulled = false
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -361,6 +388,7 @@ private class Pull(private val sheet: SheetState) : NestedScrollConnection {
     }
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
         if (source != NestedScrollSource.UserInput || available.y <= 0) return Offset.Zero
+        if (!pulled && sheet.part == Part.QUEUE && sheet.up <= HALF + 0.01f) return Offset.Zero
         pulled = true
         sheet.drag(available.y)
         return Offset(0f, available.y)
@@ -434,7 +462,7 @@ private fun Mark(icon: ImageVector, text: String, back: Color, onClick: () -> Un
 
 /** The cover with its neighbours a screen's width away: a swipe brings the next or the previous song. */
 @Composable
-private fun Covers(deck: Deck, q: Deck.Queue, shown: Boolean, modifier: Modifier, side: Dp) {
+private fun Covers(watch: Watch, deck: Deck, q: Deck.Queue, shown: Boolean, modifier: Modifier, side: Dp, melt: () -> Float, round: () -> Float) {
     val scope = rememberCoroutineScope()
     val by = remember { Animatable(0f) }
     var width by remember { mutableIntStateOf(1) }
@@ -455,8 +483,18 @@ private fun Covers(deck: Deck, q: Deck.Queue, shown: Boolean, modifier: Modifier
         for (n in q.at - 1..q.at + 1) {
             val item = q.items.getOrNull(n) ?: continue
             // Keeps its picture when it becomes the middle one.
-            key(item.id) { Box(Modifier.size(side).graphicsLayer { translationX = (n - q.at) * width + by.value; alpha = if (n != q.at && by.value == 0f) 0f else 1f }) { if (shown || n != q.at) Cover(large(item.image), Modifier.fillMaxSize(), RoundedCornerShape(12.dp)) } }
+            key(item.id) { Box(Modifier.size(side).graphicsLayer { translationX = (n - q.at) * width + by.value; alpha = if (n != q.at && by.value == 0f) 0f else 1f }) { if (shown || n != q.at) Cover(large(item.image), Modifier.fillMaxSize().graphicsLayer {
+                shape = RoundedCornerShape(12.dp * round())
+                clip = true
+                if (melt() > 0f) compositingStrategy = CompositingStrategy.Offscreen
+            }.drawWithContent {
+                drawContent()
+                // The page shows through it, so that both are always the same colour. Measured in the original.
+                val m = melt()
+                if (m > 0f) drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 1f - m), 0.29f to Color.Black, 0.59f to Color.Black, 0.75f to Color.Black.copy(alpha = 1f - 0.55f * m), 0.91f to Color.Black.copy(alpha = 1f - m)), blendMode = BlendMode.DstIn)
+            }, RoundedCornerShape(0.dp)) } }
         }
+        DoubleTap(watch, Modifier.size(side))
     }
 }
 
@@ -527,8 +565,10 @@ private fun Lyrics(deck: Deck, tube: Tube, end: Dp) {
 /** Tap to jump, pull the handle to move, hold for the menu, swipe sideways to take out. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Queue(deck: Deck, q: Deck.Queue, actions: MusicActions, back: Color, now: Color, end: Dp) {
+private fun Queue(deck: Deck, q: Deck.Queue, actions: MusicActions, back: Color, now: Color, late: () -> Float, half: Boolean, end: Dp) {
     val list = rememberLazyListState(q.at)
+    // Back at half height it starts with what plays, as when it opens.
+    LaunchedEffect(half) { if (half) deck.queue?.let { list.animateScrollToItem(it.at) } }
     var held by remember { mutableStateOf<String?>(null) }
     var off by remember { mutableFloatStateOf(0f) }
     LazyColumn(Modifier.fillMaxSize().testTag("queue"), list, PaddingValues(bottom = end)) {
@@ -537,7 +577,7 @@ private fun Queue(deck: Deck, q: Deck.Queue, actions: MusicActions, back: Color,
             var width by remember { mutableIntStateOf(1) }
             Row(
                 Modifier.then(if (held == item.id) Modifier else Modifier.animateItem()).onSizeChanged { width = it.width }.graphicsLayer { translationY = if (held == item.id) off else 0f; translationX = aside }
-                    .background(if (n == q.at) now else if (held == item.id || aside != 0f) back else Color.Transparent).pointerInput(item.id) {
+                    .drawBehind { if (n == q.at) drawRect(now, alpha = late()) else if (held == item.id || aside != 0f) drawRect(back) }.pointerInput(item.id) {
                         detectHorizontalDragGestures(onDragEnd = { if (abs(aside) > width * 0.4f) deck.queue?.items?.indexOfFirst { it.id == item.id }?.let(deck::remove); aside = 0f }, onDragCancel = { aside = 0f }) { c, dx -> c.consume(); aside += dx }
                     }.combinedClickable(onLongClick = { actions.menu(item) }) { deck.jump(n) }.fillMaxWidth().height(64.dp).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically,
             ) {

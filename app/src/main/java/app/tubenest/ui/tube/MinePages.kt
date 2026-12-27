@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.QueuePlayNext
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Subscriptions
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckBox
@@ -97,11 +98,17 @@ fun SubsPage(stop: Stop, mine: Mine, suggest: Suggest, scope: CoroutineScope, ac
 
 /** History, playlists and likes, as under "You" in YouTube. */
 @Composable
-fun YouPage(mine: Mine, onOpen: (MyPage) -> Unit, actions: Actions, onDownloads: () -> Unit) {
+fun YouPage(mine: Mine, onOpen: (MyPage) -> Unit, actions: Actions, onSettings: () -> Unit, onDownloads: () -> Unit) {
     val history = mineOf(mine, Mine.HISTORY, Site.YOUTUBE)
     val lists by mine.lists(Site.YOUTUBE).collectAsStateWithLifecycle()
     LazyColumn(Modifier.fillMaxSize().testTag("you"), contentPadding = PaddingValues(bottom = 24.dp)) {
-        item { Text("You", Modifier.padding(16.dp, 12.dp), style = MaterialTheme.typography.titleLarge) }
+        item {
+            Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("You", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                Press(Icons.Outlined.Settings, "YouTube settings", onClick = onSettings)
+            }
+            if (mine.isPaused(Mine.HISTORY, Site.YOUTUBE)) Text("Watch history is paused", Modifier.padding(horizontal = 16.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        }
         item {
             Row(Modifier.fillMaxWidth().clickable { onOpen(MyPage(Mine.HISTORY, "History")) }.padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("History", style = MaterialTheme.typography.titleLarge)
