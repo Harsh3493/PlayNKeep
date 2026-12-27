@@ -9,6 +9,7 @@ All notable changes, in the format of [Keep a Changelog](https://keepachangelog.
 
 ### Changed
 - YouTube and YouTube Music each keep their own small player. Going from one to the other stops what plays and shows what you played there last, ready to go on.
+- Swiping the small video down closes it and stops the video, as in YouTube.
 
 ## [1.27.0] - 2026-12-27
 ### Added
