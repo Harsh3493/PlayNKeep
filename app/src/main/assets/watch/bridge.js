@@ -89,13 +89,16 @@ setInterval(report, 500);
 const useLevel = (p) => { if (p.setPlaybackQualityRange) p.setPlaybackQualityRange(level, level); };
 
 window.__tubenest = {
-  async ask(id, endpoint, body) {
+  // A stranger doesn't say which visitor asks.
+  async ask(id, endpoint, { stranger, ...body }) {
     try {
       const cfg = await until(settings);
       const headers = { 'content-type': 'application/json', 'x-youtube-client-name': String(cfg.get('INNERTUBE_CONTEXT_CLIENT_NAME')), 'x-youtube-client-version': cfg.get('INNERTUBE_CLIENT_VERSION') || cfg.get('INNERTUBE_CONTEXT').client.clientVersion };
-      const visitor = cfg.get('VISITOR_DATA') || cfg.get('INNERTUBE_CONTEXT').client.visitorData;
+      const own = cfg.get('INNERTUBE_CONTEXT');
+      const context = stranger ? { ...own, client: { ...own.client, visitorData: undefined } } : own;
+      const visitor = !stranger && (cfg.get('VISITOR_DATA') || own.client.visitorData);
       if (visitor) headers['x-goog-visitor-id'] = visitor;
-      const r = await fetch('/youtubei/v1/' + endpoint + '?prettyPrint=false', { method: 'POST', credentials: 'include', headers, body: JSON.stringify({ context: cfg.get('INNERTUBE_CONTEXT'), ...body }) });
+      const r = await fetch('/youtubei/v1/' + endpoint + '?prettyPrint=false', { method: 'POST', credentials: 'include', headers, body: JSON.stringify({ context, ...body }) });
       if (!r.ok) throw new Error('answer ' + r.status);
       const answer = await r.json();
       tubenest.postMessage(JSON.stringify({ ask: id, answer }, (k, v) => (LEAVE.has(k) ? undefined : v)));

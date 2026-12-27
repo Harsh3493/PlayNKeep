@@ -28,11 +28,11 @@ class Tube(private val watch: Watch) {
     }
 
     @Suppress("UNCHECKED_CAST")
-    private suspend fun <T : Any> get(site: Site, endpoint: String, body: JSONObject, read: (JSONObject) -> T): T {
+    private suspend fun <T : Any> get(site: Site, endpoint: String, body: JSONObject, keep: (T) -> Boolean = { true }, read: (JSONObject) -> T): T {
         val key = "$site $endpoint $body"
         if (currentCoroutineContext()[FreshKey] == null) kept[key]?.let { if (SystemClock.elapsedRealtime() - it.at < KEEP_MS) return it.what as T }
         val answer = watch.ask(site, endpoint, body)
-        return withContext(Dispatchers.Default) { read(answer) }.also { kept[key] = Kept(SystemClock.elapsedRealtime(), it) }
+        return withContext(Dispatchers.Default) { read(answer) }.also { if (keep(it)) kept[key] = Kept(SystemClock.elapsedRealtime(), it) }
     }
 
     fun forget() = kept.clear()
@@ -61,7 +61,12 @@ class Tube(private val watch: Watch) {
 
     /** What people search for that starts like this. */
     suspend fun suggest(site: Site, input: String): Pair<List<String>, List<Item>> =
-        if (site == Site.MUSIC) get(site, "music/get_search_suggestions", body("input" to input), read = MusicParser::suggestions)
+        if (site == Site.MUSIC) {
+            // Some visitors never get any, so it isn't said who asks. Everybody gets none now and then, so that is tried once more.
+            fun some(s: Pair<List<String>, List<Item>>) = s.first.isNotEmpty() || s.second.isNotEmpty()
+            suspend fun ask() = get(site, "music/get_search_suggestions", body("input" to input).put("stranger", true), ::some, MusicParser::suggestions)
+            ask().let { if (some(it)) it else ask() }
+        }
         else withContext(Dispatchers.IO) {
             val c = URL("https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&q=" + URLEncoder.encode(input, "UTF-8")).openConnection() as HttpURLConnection
             try {
