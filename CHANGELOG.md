@@ -4,6 +4,14 @@ All notable changes, in the format of [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+## [1.27.0] - 2026-12-27
+### Added
+- Liquid Glass for YouTube and for YouTube Music: clear, floating bars, a glass small player and see-through menus. Both are off until you turn them on, each in its own settings.
+
+### Fixed
+- The covers at the top of YouTube Music's Home no longer end in a page that is mostly empty.
+- The clock and battery stay readable over YouTube Music after a setting is changed.
+
 ## [1.26.0] - 2026-12-27
 ### Added
 - PlayNKeep finds its own new versions. It looks on GitHub once a day and shows a card on Home and one notification. Update downloads the right file, checks it and opens Android's install window
@@ -71,7 +79,8 @@ All notable changes, in the format of [Keep a Changelog](https://keepachangelog.
 ## [1.17] - 2026-12-26
 First version in this repository: downloads of videos and MP3s, playlists, parts of videos, 5.1 sound, colour themes, Liquid Glass and Android Auto.
 
-[Unreleased]: https://github.com/Harsh3493/PlayNKeep/compare/v1.26.0...HEAD
+[Unreleased]: https://github.com/Harsh3493/PlayNKeep/compare/v1.27.0...HEAD
+[1.27.0]: https://github.com/Harsh3493/PlayNKeep/releases/tag/v1.27.0
 [1.26.0]: https://github.com/Harsh3493/PlayNKeep/releases/tag/v1.26.0
 [1.25.0]: https://github.com/Harsh3493/PlayNKeep/releases/tag/v1.25.0
 [1.24.1]: https://github.com/Harsh3493/PlayNKeep/releases/tag/v1.24.1

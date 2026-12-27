@@ -1,0 +1,3 @@
+* Liquid Glass for YouTube and YouTube Music. Turn it on in the settings of each
+* No more empty page in the covers on YouTube Music's Home
+* The clock stays readable over YouTube Music after a setting is changed
