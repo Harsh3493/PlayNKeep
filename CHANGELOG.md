@@ -4,6 +4,11 @@ All notable changes, in the format of [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+## [1.26.0] - 2026-12-27
+### Added
+- PlayNKeep finds its own new versions. It looks on GitHub once a day and shows a card on Home and one notification. Update downloads the right file, checks it and opens Android's install window
+- App update in Settings, with a button that looks for a new version right away
+
 ## [1.25.0] - 2026-12-27
 ### Changed
 - TubeNest is now called PlayNKeep. It installs over TubeNest and keeps your downloads, playlists, likes and settings.
@@ -66,7 +71,8 @@ All notable changes, in the format of [Keep a Changelog](https://keepachangelog.
 ## [1.17] - 2026-12-26
 First version in this repository: downloads of videos and MP3s, playlists, parts of videos, 5.1 sound, colour themes, Liquid Glass and Android Auto.
 
-[Unreleased]: https://github.com/Harsh3493/PlayNKeep/compare/v1.25.0...HEAD
+[Unreleased]: https://github.com/Harsh3493/PlayNKeep/compare/v1.26.0...HEAD
+[1.26.0]: https://github.com/Harsh3493/PlayNKeep/releases/tag/v1.26.0
 [1.25.0]: https://github.com/Harsh3493/PlayNKeep/releases/tag/v1.25.0
 [1.24.1]: https://github.com/Harsh3493/PlayNKeep/releases/tag/v1.24.1
 [1.24.0]: https://github.com/Harsh3493/PlayNKeep/releases/tag/v1.24.0
