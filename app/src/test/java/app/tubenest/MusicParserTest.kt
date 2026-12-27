@@ -45,6 +45,7 @@ class MusicParserTest {
         val s = MusicParser.song(answer("m-next"))
         assertEquals(50, s.queue.size); assertEquals("O Paalanhaare", s.queue.first().title); assertEquals("5:19", s.queue.first().length); assertTrue(s.queue.first().by.startsWith("Lata Mangeshkar"))
         assertEquals("MPLYt_TeNNqIVw9cn-7", s.lyrics); assertEquals("MPTRt_TeNNqIVw9cn-7", s.related); assertNotNull(s.next)
+        assertEquals(listOf("All", "Popular", "Discover", "Deep cuts"), s.tunes.take(4).map { it.label }); assertTrue(s.tunes.all { it.list.isNotEmpty() })
     }
 
     @Test fun lyrics() {
@@ -73,6 +74,6 @@ class MusicParserTest {
 
     @Test fun somethingUnknownLeavesTheRest() {
         val f = MusicParser.feed(JSONObject("""{"contents":[{"strangeRenderer":{"x":[null,1]}},{"musicTwoRowItemRenderer":{}},{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"T"}]}}}],"playlistItemData":{"videoId":"abcdefghijk"}}}]}"""))
-        assertEquals(listOf("abcdefghijk"), f.items.map { it.id }); assertTrue(MusicParser.song(JSONObject("{}")).queue.isEmpty())
+        assertEquals(listOf("abcdefghijk"), f.items.map { it.id }); assertTrue(MusicParser.song(JSONObject("{}")).run { queue.isEmpty() && tunes.isEmpty() })
     }
 }

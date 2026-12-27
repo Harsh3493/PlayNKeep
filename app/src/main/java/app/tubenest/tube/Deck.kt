@@ -28,6 +28,12 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
     /** The song's lyrics and related songs. */
     var song by mutableStateOf<SongAbout?>(null)
         private set
+    /** Flavours of the mix that plays; the first is all of them together. Empty for albums and playlists. */
+    var tunes by mutableStateOf<List<Tune>>(emptyList())
+        private set
+    var tune by mutableStateOf<Tune?>(null)
+        private set
+    private var tuning: Job? = null
     var autoplay by mutableStateOf(true)
     var repeat by mutableStateOf(Repeat.OFF)
     var shuffled by mutableStateOf(false)
@@ -72,6 +78,7 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
         val playable = items.filter { it.playable }.distinctBy { it.id }
         val first = items.getOrNull(at)?.takeIf { it.playable } ?: playable.firstOrNull() ?: return
         growing?.cancel()
+        untune()
         misses = 0
         unshuffled = null
         shuffled = false
@@ -97,9 +104,11 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
     /** A mix, which is only known by its address. [then] is told whether it plays. */
     fun playList(site: Site, list: String, first: String? = null, name: String = "", then: (Boolean) -> Unit) {
         scope.launch {
-            val items = try { if (site == Site.MUSIC) tube.song(first, list).queue else tube.mix(list, first) } catch (e: IOException) { emptyList() }
+            var flavours = emptyList<Tune>()
+            val items = try { if (site == Site.MUSIC) tube.song(first, list).let { flavours = it.tunes; it.queue } else tube.mix(list, first) } catch (e: IOException) { emptyList() }
             if (items.isEmpty()) return@launch then(false)
             play(site, items, items.indexOfFirst { it.id == first }.coerceAtLeast(0), list, name)
+            tunes = flavours
             then(true)
         }
     }
@@ -174,6 +183,7 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
         val s = tube.song(q.item.id)
         song = s
         var now = queue ?: return
+        if (now.list == null && tunes.isEmpty()) tunes = s.tunes
         // Search results don't always say who sings. The queue does.
         val full = s.queue.firstOrNull { it.id == q.item.id }
         if (full != null && now.item.id == full.id && full.by.isNotEmpty() && (now.item.by != full.by || now.item.byId == null)) {
@@ -185,6 +195,27 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
         if (now.item.id == q.item.id && now.at >= now.items.size - 2 && repeat != Repeat.ALL && growing?.isActive != true) {
             val had = now.items.mapTo(HashSet()) { it.id }
             queue = now.copy(items = now.items + s.queue.filter { had.add(it.id) })
+        }
+    }
+
+    private fun untune() { tuning?.cancel(); tunes = emptyList(); tune = null }
+
+    /** What comes after this song is of that flavour from now on; the same one again brings back all of them. */
+    fun tune(to: Tune) {
+        val want = if (to == tune) tunes.first() else to
+        val before = tune
+        tune = to.takeIf { it != tune }
+        tuning?.cancel()
+        tuning = scope.launch {
+            val new = try { tube.song(null, want.list, want.params).queue } catch (e: IOException) { emptyList() }
+            val q = queue ?: return@launch
+            val had = q.items.take(q.at + 1)
+            val ids = had.mapTo(HashSet()) { it.id }
+            val fresh = new.filter { it.playable && ids.add(it.id) }
+            if (fresh.isEmpty()) { tune = before; return@launch }
+            unshuffled = null
+            shuffled = false
+            queue = q.copy(items = had + fresh)
         }
     }
 
@@ -251,6 +282,7 @@ class Deck(private val watch: Watch, private val tube: Tube, private val scope: 
     private fun drop() {
         facts?.cancel()
         growing?.cancel()
+        untune()
         cancelNext()
         queue = null
         about = null

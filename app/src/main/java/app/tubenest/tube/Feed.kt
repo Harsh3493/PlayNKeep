@@ -46,4 +46,7 @@ data class Comment(val id: String, val by: String, val avatar: String?, val text
 data class Comments(val items: List<Comment>, val next: String?)
 
 /** A song's queue, and where its lyrics and related songs are. */
-data class SongAbout(val queue: List<Item>, val lyrics: String?, val related: String?, val next: String?)
+data class SongAbout(val queue: List<Item>, val lyrics: String?, val related: String?, val next: String?, val tunes: List<Tune> = emptyList())
+
+/** Another flavour of the same mix, such as "Popular" or a language. */
+data class Tune(val label: String, val list: String, val params: String?)

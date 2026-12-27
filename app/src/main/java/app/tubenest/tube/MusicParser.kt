@@ -134,7 +134,11 @@ object MusicParser {
         }
         val tabs = answer.find("watchNextTabbedResultsRenderer").list("tabs").mapNotNull { it.obj("tabRenderer") }
         fun tab(name: String) = tabs.firstOrNull { it.at("unselectable") != true && it.at("endpoint").type?.contains(name) == true }.at("endpoint").page()?.page
-        return SongAbout(queue, tab("LYRICS"), tab("RELATED"), panel.find("nextRadioContinuationData").str("continuation") ?: panel.find("nextContinuationData").str("continuation"))
+        val tunes = answer.find("subHeaderChipCloud").let { it.obj("chipCloudRenderer") ?: it }.list("chips").mapNotNull { it.obj("chipCloudChipRenderer") }.mapNotNull { c ->
+            val to = c.at("navigationEndpoint").find("watchEndpoint")
+            Tune(c.text("text").ifEmpty { return@mapNotNull null }, to.str("playlistId") ?: return@mapNotNull null, to.str("params"))
+        }
+        return SongAbout(queue, tab("LYRICS"), tab("RELATED"), panel.find("nextRadioContinuationData").str("continuation") ?: panel.find("nextContinuationData").str("continuation"), tunes)
     }
 
     /** The text and where it comes from; null when a song has none. */
