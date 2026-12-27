@@ -107,3 +107,6 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
+
+// ReleaseTest reads them, and Gradle would not run it again when only they changed.
+tasks.withType<Test>().configureEach { inputs.files(rootProject.file("README.md"), rootProject.file("CHANGELOG.md")).withPathSensitivity(PathSensitivity.RELATIVE) }
