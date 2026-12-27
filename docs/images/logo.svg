@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="144" height="144" role="img" aria-label="TubeNest">
+  <defs>
+    <linearGradient id="a" gradientUnits="userSpaceOnUse" x1="14" y1="8" x2="94" y2="104"><stop stop-color="#FF9A4D"/><stop offset=".5" stop-color="#FF5A3D"/><stop offset="1" stop-color="#D92B52"/></linearGradient>
+  </defs>
+  <rect x="18" y="18" width="72" height="72" rx="17" fill="url(#a)"/>
+  <path d="M41 34.5H67L54 55Z" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M33 57C35.5 81 72.5 81 75 57" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round"/>
+</svg>
