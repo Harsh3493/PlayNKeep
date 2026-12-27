@@ -5,7 +5,7 @@ Releases are signed on the maintainer's computer. The key never goes to GitHub, 
 1. In `app/build.gradle.kts`, raise `versionCode` by one and set `versionName` by [Semantic Versioning](https://semver.org).
 2. In `CHANGELOG.md`, turn Unreleased into the version and its date. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`, at most 500 characters.
 3. Run the unit tests, lint and the whole device suite.
-4. Commit as `chore(release): 1.24.0`, then tag: `git tag -a v1.24.0 -m "PlayNKeep 1.24.0"`.
+4. Commit as `chore(release): <version>`, then tag: `git tag -a v<version> -m "PlayNKeep <version>"`.
 5. `tools/release.sh` writes to `dist/`:
 
    | File | For |
