@@ -43,5 +43,5 @@ TubeNest is an Android app (Kotlin, Jetpack Compose) that plays YouTube and YouT
 
 ## Commits and pull requests
 - Conventional Commits: `type(scope): what changed`, for example `fix(player): keep the picture's height after turning`. Types: feat, fix, perf, refactor, test, docs, build, ci, chore. CI checks the first line.
-- Say why in the body. One change per commit.
+- Say why in the body. One change per commit. Commit as the configured git user only: no `Co-Authored-By` or "Generated with" lines, for agents either.
 - In the pull request, say what you tested and on which window sizes.
