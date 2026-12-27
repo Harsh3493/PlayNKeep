@@ -54,6 +54,6 @@ fun Main(watch: Watch, s: AppSettings, player: PlayerState, onLeave: () -> Unit 
         // Only where there is no other way to download what plays: beside the small song, and on the app's own pages.
         val moving by remember { derivedStateOf { watch.open != null && frame.moving } }
         val song = app.deck.queue?.site == Site.MUSIC
-        Box(Modifier.zIndex(3f)) { DownloadButton(watch, if (song) s.floatingDownload else s.floatingVideo, site != null && (moving || !song || !frame.small), roomBelow(site, LocalWindowShape.current.rail), onLink) }
+        Box(Modifier.zIndex(3f)) { DownloadButton(watch, if (song) s.floatingDownload else s.floatingVideo, site != null && (moving || !song || !frame.small), roomBelow(site, LocalWindowShape.current.rail, if (site == Site.MUSIC) s.glassMusic else s.glassVideo), onLink) }
     }
 }

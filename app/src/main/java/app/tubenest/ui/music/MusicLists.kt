@@ -1,5 +1,9 @@
 package app.tubenest.ui.music
 
+import app.tubenest.ui.siteGlass
+import app.tubenest.ui.rim
+import app.tubenest.ui.LocalGlass
+import androidx.compose.runtime.remember
 import app.tubenest.ui.WindowShape
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -65,10 +69,13 @@ private val Black = darkColorScheme(
     primary = Color.White, onPrimary = Color.Black, background = Color.Black, onBackground = Color.White, surface = Color.Black, onSurface = Color.White, onSurfaceVariant = Color(0xFFAAAAAA),
     surfaceVariant = Color(0xFF1D1D1D), surfaceContainer = Color(0xFF212121), surfaceContainerLow = Color(0xFF212121), surfaceContainerHigh = Color(0xFF282828), surfaceContainerHighest = Color(0xFF3A3A3A),
     outline = Color(0xFF717171), outlineVariant = Color(0xFF333333), secondaryContainer = Color(0xFF3A3A3A), onSecondaryContainer = Color.White, error = Color(0xFFFF8983),
+    primaryContainer = Color(0xFF5C5C5C), onPrimaryContainer = Color.White,
 )
 
+fun musicScheme(glass: Boolean) = if (glass) siteGlass(Black) else Black
+
 @Composable
-fun MusicTheme(content: @Composable () -> Unit) = MaterialTheme(Black, typography = MaterialTheme.typography) { CompositionLocalProvider(LocalContentColor provides Color.White, content = content) }
+fun MusicTheme(content: @Composable () -> Unit) = MaterialTheme(LocalGlass.current.let { remember(it) { musicScheme(it) } }, typography = MaterialTheme.typography) { CompositionLocalProvider(LocalContentColor provides Color.White, content = content) }
 
 /** What can be done with an entry. [open] gets the list it is in, so that the others follow it. */
 class MusicActions(val open: (Item, List<Item>?) -> Unit, val page: (Target, String) -> Unit, val menu: (Item) -> Unit, val playAll: (List<Item>) -> Unit)
@@ -81,6 +88,10 @@ fun Cover(url: String?, modifier: Modifier, shape: Shape = RoundedCornerShape(4.
     AsyncImage(url, null, modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentScale = ContentScale.Crop)
 
 fun Item.under() = listOf(by, info).filter { it.isNotEmpty() }.joinToString(" • ")
+
+/** What tiles and round buttons stand on. */
+@Composable
+fun panel(): Color = if (LocalGlass.current) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surfaceContainerHigh
 
 /** 72 dp, with a 56 dp cover. [now] marks what plays. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -117,7 +128,7 @@ fun Tile(item: Item, width: Dp, onMenu: () -> Unit, onClick: () -> Unit) {
 
 /** A mood or genre with its colour at the left. */
 @Composable
-fun GenreTile(item: Item, modifier: Modifier, onClick: () -> Unit) = Row(modifier.height(52.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(role = Role.Button, onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
+fun GenreTile(item: Item, modifier: Modifier, onClick: () -> Unit) = Row(modifier.height(52.dp).clip(RoundedCornerShape(6.dp)).background(panel()).rim(RoundedCornerShape(6.dp)).clickable(role = Role.Button, onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
     Box(Modifier.width(6.dp).fillMaxHeight().background(item.color?.let { Color(it.toInt()) } ?: Color.Gray))
     Text(item.title, Modifier.padding(horizontal = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
 }

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -63,13 +64,29 @@ class WindowSizesTest {
         }
     }
 
+    @Test fun theGlassBarFloatsOnlyWhereItWasTurnedOn() {
+        settings = AppSettings(glassMusic = true)
+        test.runOnMainSync { app.watch.show(Site.YOUTUBE) }
+        rule.waitForIdle()
+        assertTrue(!tagged("glassBar"))
+        test.runOnMainSync { app.watch.show(Site.MUSIC) }
+        for ((window, floats) in listOf(PHONE to true, FLOATING to true, TABLET to false, PHONE_TURNED to false)) {
+            become(window)
+            assertEquals("$window", floats, tagged("glassBar"))
+        }
+        become(PHONE)
+        rule.onNodeWithText("Library").performClick()
+        rule.waitForIdle()
+        assertTrue(tagged("library"))
+    }
+
     @Test fun theClockStaysReadableWhenASettingChanges() {
         settings = AppSettings(theme = ThemeMode.LIGHT)
         test.runOnMainSync { app.watch.show(Site.MUSIC) }
         rule.waitForIdle()
         fun black() = rule.runOnUiThread { WindowCompat.getInsetsController(rule.activity.window, rule.activity.window.decorView).isAppearanceLightStatusBars }
         assertTrue("white over Music's black", !black())
-        settings = settings.copy(largeControls = true)
+        settings = settings.copy(glassMusic = true)
         rule.waitForIdle()
         assertTrue("still white", !black())
     }

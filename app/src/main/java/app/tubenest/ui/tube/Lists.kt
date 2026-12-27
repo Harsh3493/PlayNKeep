@@ -1,5 +1,14 @@
 package app.tubenest.ui.tube
 
+import app.tubenest.ui.rim
+import app.tubenest.ui.music.MUSIC_BAR
+import app.tubenest.ui.LocalGlass
+import app.tubenest.ui.GlassTab
+import app.tubenest.ui.GlassSource
+import app.tubenest.ui.GlassBar
+import app.tubenest.core.Site
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.runtime.compositionLocalOf
 import app.tubenest.ui.RAIL
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
@@ -155,6 +164,23 @@ fun Line(items: List<Item>, columns: Int, one: @Composable (Item) -> Unit) = if 
     repeat(columns - items.size) { Spacer(Modifier.weight(1f)) }
 }
 
+/** What the floating glass bar covers at the bottom of the lists. Nothing without Liquid Glass, where they end above the bar. */
+val LocalUnder = compositionLocalOf { 0.dp }
+
+/** The floating bar and the room below it. */
+val GLASS_BAR = 82.dp
+
+/** How much of the window's lower edge the bar takes, without Android's own buttons. */
+fun barOf(site: Site, glass: Boolean): Dp = when { glass -> GLASS_BAR; site == Site.MUSIC -> MUSIC_BAR; else -> BAR }
+
+/** The glass bar over a page that fades out at the very edge. */
+@Composable
+fun FloatingBar(tabs: List<GlassTab>, at: Int, source: GlassSource, modifier: Modifier = Modifier, go: (Int) -> Unit) = Box(modifier.fillMaxWidth()) {
+    val back = MaterialTheme.colorScheme.background
+    Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(back.copy(alpha = 0f), back.copy(alpha = 0.85f)))))
+    GlassBar(tabs, at, source, Modifier.navigationBarsPadding().padding(start = 8.dp, end = 8.dp, bottom = 10.dp).testTag("glassBar"), go)
+}
+
 /** The bar at the side, where the window is wide or too low for one at the bottom. */
 @Composable
 fun SideBar(back: Color, tabs: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxHeight().background(back).navigationBarsPadding().width(RAIL).verticalScroll(rememberScrollState()).padding(vertical = 8.dp).testTag("sideBar"), content = tabs)
@@ -216,7 +242,7 @@ fun VideoCard(item: Item, actions: Actions) = Column(Modifier.fillMaxWidth().com
 /** Home's own kind: a card with the title right under the picture. */
 @Composable
 private fun HomeCard(item: Item, actions: Actions) = Column(
-    Modifier.fillMaxWidth().padding(bottom = 20.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)).combinedClickable(onLongClick = { actions.menu(item) }) { actions.open(item) }.testTag("video"),
+    Modifier.fillMaxWidth().padding(bottom = 20.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant.let { if (LocalGlass.current) it else it.copy(alpha = 0.6f) }).rim(RoundedCornerShape(12.dp), 0.6f).combinedClickable(onLongClick = { actions.menu(item) }) { actions.open(item) }.testTag("video"),
 ) {
     Still(item, Modifier.fillMaxWidth(), 0.dp)
     Text(item.title, Modifier.padding(16.dp, 12.dp, 16.dp, 8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium))
@@ -266,7 +292,8 @@ fun Chips(chips: List<Chip>, selected: String?, modifier: Modifier = Modifier, o
     chips.forEach { chip ->
         val on = chip.label == selected
         val c = MaterialTheme.colorScheme
-        Box(Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(8.dp)).background(if (on) c.onSurface else c.surfaceVariant).clickable(role = Role.Tab) { onPick(chip) }.padding(horizontal = 12.dp), Alignment.Center) {
+        val chipShape = if (LocalGlass.current) CircleShape else RoundedCornerShape(8.dp)
+        Box(Modifier.heightIn(min = 36.dp).clip(chipShape).background(if (on) c.onSurface else c.surfaceVariant).rim(chipShape).clickable(role = Role.Tab) { onPick(chip) }.padding(horizontal = 12.dp), Alignment.Center) {
             Text(chip.label, color = if (on) c.surface else c.onSurface, style = MaterialTheme.typography.labelLarge)
         }
     }
@@ -301,7 +328,7 @@ fun Notice(title: String, text: String, button: String? = null, modifier: Modifi
 fun Pill(text: String, modifier: Modifier = Modifier, strong: Boolean = false, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
-        modifier.heightIn(min = 36.dp).clip(CircleShape).background(if (strong) c.onSurface else c.surfaceVariant).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
+        modifier.heightIn(min = 36.dp).clip(CircleShape).background(if (strong) c.onSurface else c.surfaceVariant).rim(CircleShape).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
         Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(icon, null, Modifier.size(20.dp), if (strong) c.surface else c.onSurface)

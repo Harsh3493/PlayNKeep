@@ -1,5 +1,7 @@
 package app.tubenest.ui.tube
 
+import androidx.compose.material3.ExperimentalMaterial3Api
+import app.tubenest.ui.GlassSheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,10 +41,8 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -101,7 +101,7 @@ fun SubsPage(stop: Stop, mine: Mine, suggest: Suggest, scope: CoroutineScope, ac
 fun YouPage(mine: Mine, onOpen: (MyPage) -> Unit, actions: Actions, onSettings: () -> Unit, onDownloads: () -> Unit) {
     val history = mineOf(mine, Mine.HISTORY, Site.YOUTUBE)
     val lists by mine.lists(Site.YOUTUBE).collectAsStateWithLifecycle()
-    LazyColumn(Modifier.fillMaxSize().testTag("you"), contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize().testTag("you"), contentPadding = PaddingValues(bottom = 24.dp + LocalUnder.current)) {
         item {
             Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("You", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
@@ -164,7 +164,7 @@ fun MyListPage(page: MyPage, stop: Stop, mine: Mine, deck: Deck, actions: Action
         if (own != null || kept.isNotEmpty() && page.list == Mine.HISTORY) Press(Icons.Outlined.Delete, if (own != null) "Delete playlist" else "Clear history") { sure = true }
     }
     if (kept.isEmpty()) Notice("Nothing here yet", when (page.list) { Mine.LATER -> "Tap ⋮ next to a video, then Save to Watch later."; Mine.LIKES -> "Tap the thumb under a video you like."; else -> "" })
-    else LazyColumn(Modifier.fillMaxSize(), stop.list(), PaddingValues(bottom = 24.dp)) {
+    else LazyColumn(Modifier.fillMaxSize(), stop.list(), PaddingValues(bottom = 24.dp + LocalUnder.current)) {
         if (page.list != Mine.HISTORY) item {
             Row(Modifier.padding(16.dp, 8.dp), Arrangement.spacedBy(8.dp)) {
                 Pill("Play all", Modifier.weight(1f), true, Icons.Rounded.PlayArrow) { play(playable) }
@@ -182,7 +182,7 @@ fun MyListPage(page: MyPage, stop: Stop, mine: Mine, deck: Deck, actions: Action
 /** What the three dots offer. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ItemMenu(item: Item, site: Site, mine: Mine, from: MyPage?, extra: List<Triple<ImageVector, String, () -> Unit>> = emptyList(), onNext: () -> Unit, onSave: () -> Unit, onDownload: () -> Unit, onShare: () -> Unit, onClose: () -> Unit) = ModalBottomSheet(onClose, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+fun ItemMenu(item: Item, site: Site, mine: Mine, from: MyPage?, extra: List<Triple<ImageVector, String, () -> Unit>> = emptyList(), onNext: () -> Unit, onSave: () -> Unit, onDownload: () -> Unit, onShare: () -> Unit, onClose: () -> Unit) = GlassSheet(onClose) {
     fun act(what: () -> Unit): () -> Unit = { what(); onClose() }
     Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 8.dp)) {
         Text(item.title, Modifier.padding(20.dp, 0.dp, 20.dp, 10.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
@@ -213,7 +213,7 @@ fun SaveSheet(item: Item, site: Site, mine: Mine, onClose: () -> Unit) {
     val lists by mine.lists(site).collectAsStateWithLifecycle()
     var naming by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
-    ModalBottomSheet(onClose, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+    GlassSheet(onClose) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 8.dp)) {
             Text("Save to...", Modifier.padding(20.dp, 0.dp, 20.dp, 8.dp), style = MaterialTheme.typography.titleMedium)
             ((if (site == Site.YOUTUBE) listOf(Mine.LATER to "Watch later") else emptyList()) + lists.map { it.id to it.name }).forEach { (id, label) ->

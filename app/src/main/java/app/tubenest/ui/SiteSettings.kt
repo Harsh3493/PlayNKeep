@@ -1,5 +1,6 @@
 package app.tubenest.ui
 
+import app.tubenest.ui.tube.LocalUnder
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -66,18 +67,19 @@ fun SiteSettings(site: Site, s: AppSettings, onBack: () -> Unit) {
     fun Clearing(list: Long, title: String, text: String, question: String) =
         Line(title, if (list in cleared) "Cleared." else text) { asks = Question("$title?", question, "Clear") { app.mine.clear(list, site); app.tube.forget(); cleared = cleared + list } }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(Modifier.fillMaxSize().then(if (LocalGlass.current) Modifier else Modifier.background(MaterialTheme.colorScheme.background))) {
         Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
             Press(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack)
             Text("$name settings", Modifier.padding(start = 4.dp), style = MaterialTheme.typography.titleLarge, maxLines = 1)
         }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("siteSettings").padding(bottom = 140.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("siteSettings").padding(bottom = 140.dp + LocalUnder.current)) {
             Part("General")
             if (music) Switched("Floating download button", "Shown while a song plays small. Hold it to move it.", s.floatingDownload) { scope.launch { app.settings.setFloatingDownload(it) } }
             else {
                 Switched("Hide Shorts", "Leaves only normal videos", s.hideShorts) { scope.launch { app.settings.setHideShorts(it) } }
                 Switched("Floating download button", "Shown on PlayNKeep's own pages while a video plays. Hold it to move it.", s.floatingVideo) { scope.launch { app.settings.setFloatingVideo(it) } }
             }
+            Switched("Liquid Glass", "Clear, floating bars and menus that let the page shine through", if (music) s.glassMusic else s.glassVideo) { scope.launch { if (music) app.settings.setGlassMusic(it) else app.settings.setGlassVideo(it) } }
             HorizontalDivider()
             Part("History and privacy")
             Pausing(Mine.HISTORY, "Pause watch history", if (music) "Songs you play are remembered for Listen again" else "Videos you watch are remembered and shape your Home", if (music) "Paused. New songs aren't remembered." else "Paused. New videos aren't remembered.")
@@ -127,5 +129,6 @@ private fun Line(title: String, text: String, onClick: () -> Unit) =
 private fun Switched(title: String, text: String, on: Boolean, onChange: (Boolean) -> Unit) =
     Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange).heightIn(min = 68.dp).padding(16.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Words(title, text, Modifier.weight(1f).padding(end = 16.dp))
-        Switch(on, null, colors = SwitchDefaults.colors(checkedTrackColor = Red, checkedThumbColor = Color.White))
+        if (LocalGlass.current) MaterialTheme(MaterialTheme.colorScheme.copy(primary = Red)) { Toggle(on, onChange) }
+        else Switch(on, null, colors = SwitchDefaults.colors(checkedTrackColor = Red, checkedThumbColor = Color.White))
     }

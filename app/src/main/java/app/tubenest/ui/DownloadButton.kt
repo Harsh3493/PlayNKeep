@@ -1,5 +1,6 @@
 package app.tubenest.ui
 
+import app.tubenest.ui.tube.barOf
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -81,8 +82,8 @@ fun DownloadButton(watch: Watch, on: Boolean, hidden: Boolean, above: Dp, onDown
  * How much the floating button leaves free at the bottom until it is moved: the bar and the small song.
  * On the app's own pages it rests at the top, away from the buttons of running downloads.
  */
-fun roomBelow(site: Site?, rail: Boolean): Dp = when {
-    site != null -> (if (rail) 0.dp else if (site == Site.MUSIC) 64.dp else 48.dp) + 68.dp
+fun roomBelow(site: Site?, rail: Boolean, glass: Boolean = false): Dp = when {
+    site != null -> (if (rail) 0.dp else barOf(site, glass)) + 68.dp
     rail -> 84.dp
     else -> Dp.Infinity
 }
