@@ -206,13 +206,17 @@ private fun MusicHome(stop: Stop, tube: Tube, mine: Mine, scope: CoroutineScope,
     MusicFeed(feed, stop.list(chip?.label.orEmpty()), end, now, actions) { if (chip == null && heard.size >= 3) item("again") { ListenAgain(heard.take(27), actions) } }
 }
 
+/** Only full pages, because all pages are as high as the first: a few covers left over would stand alone in the room of nine. */
+fun <T> coverPages(all: List<T>, across: Int, rows: Int): List<List<T>> =
+    all.take(when { all.size >= across * rows -> all.size - all.size % (across * rows); all.size >= across -> all.size - all.size % across; else -> all.size }).chunked(across * rows)
+
 /** Three by three covers of what was heard last, with more pages at the side. */
 @Composable
 private fun ListenAgain(heard: List<MineItem>, actions: MusicActions) = Column {
     Spacer(Modifier.height(16.dp))
     // Three by three on a phone; one or two long rows where the window is wide.
     val across = LocalWindowShape.current.columns(150.dp, 8, 3)
-    val pages = heard.chunked(if (across == 3) 9 else across * if (LocalWindowShape.current.short) 1 else 2)
+    val pages = coverPages(heard, across, if (across == 3) 3 else if (LocalWindowShape.current.short) 1 else 2)
     val at = rememberPagerState { pages.size }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val side = (maxWidth - 32.dp - 8.dp * (across - 1)) / across
