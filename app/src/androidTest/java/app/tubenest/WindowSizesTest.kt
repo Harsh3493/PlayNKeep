@@ -1,5 +1,7 @@
 package app.tubenest
 
+import androidx.core.view.WindowCompat
+import app.tubenest.data.ThemeMode
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,9 +41,10 @@ class WindowSizesTest {
     private val test = InstrumentationRegistry.getInstrumentation()
     private val app = App.of(test.targetContext)
     private var size by mutableStateOf(PHONE)
+    private var settings by mutableStateOf(AppSettings())
 
     @Before fun open() = rule.setContent {
-        DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(size)) { TubeNestTheme(AppSettings()) { Adaptive { Main(app.watch, AppSettings(), rememberPlayerState()) {} } } }
+        DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(size)) { TubeNestTheme(settings) { Adaptive { Main(app.watch, settings, rememberPlayerState()) {} } } }
     }
 
     @After fun close() = test.runOnMainSync { app.deck.close(); app.watch.clear() }
@@ -58,6 +61,17 @@ class WindowSizesTest {
                 assertEquals("$site in $window", side, tagged("sideBar"))
             }
         }
+    }
+
+    @Test fun theClockStaysReadableWhenASettingChanges() {
+        settings = AppSettings(theme = ThemeMode.LIGHT)
+        test.runOnMainSync { app.watch.show(Site.MUSIC) }
+        rule.waitForIdle()
+        fun black() = rule.runOnUiThread { WindowCompat.getInsetsController(rule.activity.window, rule.activity.window.decorView).isAppearanceLightStatusBars }
+        assertTrue("white over Music's black", !black())
+        settings = settings.copy(largeControls = true)
+        rule.waitForIdle()
+        assertTrue("still white", !black())
     }
 
     @Test fun theVideoKeepsPlayingWithItsListBelowOrBeside() {
