@@ -169,9 +169,9 @@ class WatchTest {
         until("button") { buttons() == 1 }
         rule.onNodeWithTag("downloadPlaying").performClick()
         until("its link") { link == "https://www.youtube.com/watch?v=$LONG" }
-        settings = settings.copy(floatingDownload = false)
+        settings = settings.copy(floatingVideo = false)
         until("button goes") { buttons() == 0 }
-        settings = settings.copy(floatingDownload = true)
+        settings = settings.copy(floatingVideo = true)
         until("button returns") { buttons() == 1 }
         rule.onNodeWithContentDescription("Stop").performClick()
         until("button goes with the video") { buttons() == 0 && rule.onAllNodesWithContentDescription("Stop").fetchSemanticsNodes().isEmpty() }

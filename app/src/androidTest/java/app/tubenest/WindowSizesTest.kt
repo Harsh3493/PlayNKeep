@@ -8,8 +8,9 @@ import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -78,11 +79,11 @@ class WindowSizesTest {
         rule.onNodeWithTag("songMini").performClick()
         rule.mainClock.advanceTimeBy(1_500)
         fun box(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
-        fun like() = rule.onNodeWithText("Like").fetchSemanticsNode().boundsInRoot
-        for (window in listOf(PHONE, TABLET_UPRIGHT)) { become(window); assertTrue("$window", like().top >= box("covers").bottom - 2) }
-        for (window in listOf(TABLET, PHONE_TURNED)) { become(window); assertTrue("$window", like().left >= box("covers").right - 2) }
+        fun controls() = rule.onNodeWithContentDescription("Shuffle", substring = true).fetchSemanticsNode().boundsInRoot
+        for (window in listOf(PHONE, TABLET_UPRIGHT)) { become(window); assertTrue("$window", controls().top >= box("covers").bottom - 2) }
+        for (window in listOf(TABLET, PHONE_TURNED)) { become(window); assertEquals("the pills stay where there is room", window == TABLET, rule.onAllNodesWithText("Like").fetchSemanticsNodes().isNotEmpty()); assertTrue("$window", controls().left >= box("covers").right - 2) }
         become(FLOATING)
-        assertTrue("within a small window", like().bottom < rule.onNodeWithTag("songPage").fetchSemanticsNode().boundsInRoot.bottom)
+        assertTrue("within a small window", controls().bottom < rule.onNodeWithTag("songPage").fetchSemanticsNode().boundsInRoot.bottom)
     }
 
     private companion object {
