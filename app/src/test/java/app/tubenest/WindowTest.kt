@@ -6,6 +6,7 @@ import app.tubenest.tube.Item
 import app.tubenest.tube.What
 import app.tubenest.ui.WindowShape
 import app.tubenest.ui.music.SongShape
+import app.tubenest.ui.music.coverPages
 import app.tubenest.ui.tube.lines
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,6 +53,17 @@ class WindowTest {
         val all = List(40) { Item(if (it == 0 || it == 39) What.CHANNEL else What.VIDEO, "$it", "") }
         assertEquals(listOf("0"), lines(all, 4, 2).first().map { it.id })
         assertEquals(all.map { it.id }.toSet(), lines(all, 4, 2).flatten().map { it.id }.toSet())
+    }
+
+    @Test fun noPageOfCoversHasRoomLeftOver() {
+        fun sizes(songs: Int, across: Int, rows: Int) = coverPages(List(songs) { it }, across, rows).map { it.size }
+        assertEquals("the two that are left over would sit in the room of nine", listOf(9, 9), sizes(20, 3, 3))
+        assertEquals(listOf(9, 9, 9), sizes(27, 3, 3))
+        assertEquals("whole rows while there is less than a page", listOf(6), sizes(8, 3, 3))
+        assertEquals(listOf(3), sizes(3, 3, 3))
+        assertEquals("a wide window's only row may be short", listOf(4), sizes(4, 7, 2))
+        assertEquals(listOf(7), sizes(12, 7, 2))
+        assertEquals("the latest come first", (0..8).toList(), coverPages(List(11) { it }, 3, 3).single())
     }
 
     @Test fun theSongsPartsNeverCoverEachOther() {
