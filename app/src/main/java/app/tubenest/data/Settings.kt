@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -22,6 +23,9 @@ enum class ColorTheme(val label: String) {
     WALLPAPER("Wallpaper"),
 }
 
+/** What opens first. */
+enum class StartAt(val label: String) { TUBENEST("TubeNest"), YOUTUBE("YouTube"), MUSIC("Music") }
+
 data class AppSettings(
     val maxParallel: Int = 3,
     val videoQuality: Int = 1080,
@@ -35,8 +39,12 @@ data class AppSettings(
     val warmedAt: Long = 0,
     /** The folder chosen for downloads, as Android's folder picker returns it. Null is Download/TubeNest. */
     val saveTo: String? = null,
-    /** The button that floats over YouTube and YouTube Music. */
+    /** The button that floats beside a song; [floatingVideo] is for videos. */
     val floatingDownload: Boolean = true,
+    val floatingVideo: Boolean = true,
+    val startAt: StartAt = StartAt.TUBENEST,
+    /** Histories that are not added to, see [Mine.pauseKey]. */
+    val paused: Set<String> = emptySet(),
     val hideShorts: Boolean = true,
     val rulesCheckedAt: Long = 0,
 )
@@ -56,6 +64,9 @@ class Settings(private val context: Context) {
             warmedAt = p[WARMED] ?: 0,
             saveTo = p[SAVE_TO],
             floatingDownload = p[FLOATING] ?: true,
+            floatingVideo = p[FLOATING_VIDEO] ?: p[FLOATING] ?: true,
+            startAt = StartAt.entries.firstOrNull { it.name == p[START] } ?: StartAt.TUBENEST,
+            paused = p[PAUSED] ?: emptySet(),
             hideShorts = p[NO_SHORTS] ?: true,
             rulesCheckedAt = p[RULES] ?: 0,
         )
@@ -72,6 +83,9 @@ class Settings(private val context: Context) {
     suspend fun setEngineCheckedAt(v: Long) = set(ENGINE, v)
     suspend fun setWarmedAt(v: Long) = set(WARMED, v)
     suspend fun setFloatingDownload(v: Boolean) = set(FLOATING, v)
+    suspend fun setFloatingVideo(v: Boolean) = set(FLOATING_VIDEO, v)
+    suspend fun setStartAt(v: StartAt) = set(START, v.name)
+    suspend fun setPaused(key: String, on: Boolean) { context.store.edit { val now = it[PAUSED] ?: emptySet(); it[PAUSED] = if (on) now + key else now - key } }
     suspend fun setHideShorts(v: Boolean) = set(NO_SHORTS, v)
     suspend fun setRulesCheckedAt(v: Long) = set(RULES, v)
 
@@ -94,6 +108,9 @@ class Settings(private val context: Context) {
         val WARMED = longPreferencesKey("warmedAt")
         val SAVE_TO = stringPreferencesKey("saveTo")
         val FLOATING = booleanPreferencesKey("floatingDownload")
+        val FLOATING_VIDEO = booleanPreferencesKey("floatingVideo")
+        val START = stringPreferencesKey("startAt")
+        val PAUSED = stringSetPreferencesKey("paused")
         val NO_SHORTS = booleanPreferencesKey("hideShorts")
         val RULES = longPreferencesKey("rulesCheckedAt")
     }

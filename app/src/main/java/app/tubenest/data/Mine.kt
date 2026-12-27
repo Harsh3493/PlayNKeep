@@ -1,5 +1,8 @@
 package app.tubenest.data
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Insert
@@ -60,18 +63,24 @@ class Mine(private val dao: MineDao, private val scope: CoroutineScope) {
     fun has(list: Long, site: Site, id: String) = all.getValue(site).value?.any { it.list == list && it.id == id } == true
     fun resumeAt(site: Site, id: String) = all.getValue(site).value?.firstOrNull { it.list == HISTORY && it.id == id }?.resumeMs ?: 0
 
+    /** Histories that are not added to for now. Kept in the settings. */
+    var paused by mutableStateOf(emptySet<String>())
+    fun pauseKey(list: Long, site: Site) = "${site.name}$list"
+    fun isPaused(list: Long, site: Site) = pauseKey(list, site) in paused
+
     fun add(list: Long, site: Site, item: Item) = go { dao.put(item.kept(list, site)) }
     fun remove(list: Long, site: Site, id: String) = go { dao.remove(list, site, id) }
     fun toggle(list: Long, site: Site, item: Item) { if (has(list, site, item.id)) remove(list, site, item.id) else add(list, site, item) }
 
     fun watched(site: Site, item: Item) = go {
+        if (isPaused(HISTORY, site)) return@go
         val before = all.getValue(site).value?.firstOrNull { it.list == HISTORY && it.id == item.id }
         dao.put(item.kept(HISTORY, site).copy(positionMs = before?.positionMs ?: 0, durationMs = before?.durationMs ?: 0))
         dao.trim(HISTORY, site, 500)
     }
     fun position(site: Site, id: String, positionMs: Long, durationMs: Long) = go { dao.position(site, id, positionMs, durationMs) }
 
-    fun searched(site: Site, query: String) = go { dao.put(Item(What.VIDEO, query, query).kept(SEARCHES, site)); dao.trim(SEARCHES, site, 40) }
+    fun searched(site: Site, query: String) = go { if (isPaused(SEARCHES, site)) return@go; dao.put(Item(What.VIDEO, query, query).kept(SEARCHES, site)); dao.trim(SEARCHES, site, 40) }
 
     fun newList(site: Site, name: String, first: Item?) = go { val id = dao.create(MyList(site = site, name = name)); if (first != null) dao.put(first.kept(id, site)) }
     fun deleteList(list: MyList) = go { dao.delete(list.id); dao.clear(list.id, list.site) }

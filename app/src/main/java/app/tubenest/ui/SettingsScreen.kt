@@ -30,10 +30,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.SmartDisplay
-import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Download
@@ -43,6 +40,7 @@ import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Slideshow
 import androidx.compose.material.icons.rounded.SwapVert
@@ -98,6 +96,7 @@ import app.tubenest.core.MP3_BITRATES
 import app.tubenest.core.qualityName
 import app.tubenest.data.AppSettings
 import app.tubenest.data.ColorTheme
+import app.tubenest.data.StartAt
 import app.tubenest.data.ThemeMode
 import app.tubenest.download.Engine
 import kotlinx.coroutines.launch
@@ -115,14 +114,18 @@ private fun SettingsList(s: AppSettings, onGuide: (() -> Unit)?, bottom: Padding
     var version by remember { mutableStateOf("") }
     var updating by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
-    var checkingRules by remember { mutableStateOf(false) }
-    var rulesNote by remember { mutableStateOf<String?>(null) }
-    var askClear by remember { mutableStateOf(false) }
-    var cleared by remember { mutableStateOf(false) }
     LaunchedEffect(updating) { runCatching { app.engine.ready() }; version = app.engine.version() }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).padding(bottom = bottom.calculateBottomPadding()), Arrangement.spacedBy(12.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineLarge)
+
+        Heading("Open first")
+        Group {
+            Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
+                Segmented(StartAt.entries, s.startAt, { it.label }, { scope.launch { app.settings.setStartAt(it) } }, Modifier.fillMaxWidth())
+                Text(when (s.startAt) { StartAt.TUBENEST -> "TubeNest starts with its own Home."; StartAt.YOUTUBE -> "TubeNest starts in YouTube. Back leads to its own Home."; StartAt.MUSIC -> "TubeNest starts in YouTube Music. Back leads to its own Home." }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
 
         Heading("Downloads")
         Group {
@@ -134,38 +137,6 @@ private fun SettingsList(s: AppSettings, onGuide: (() -> Unit)?, bottom: Padding
             Line()
             SaveTo(s.saveTo)
         }
-
-        Heading("YouTube and YouTube Music")
-        Group {
-            Entry(
-                "Floating download button", "Shown while music plays small, and on TubeNest's own pages. Hold it to move it.", Icons.Rounded.Download,
-                Modifier.toggleable(s.floatingDownload, null, if (s.glass) null else ripple(), role = Role.Switch) { scope.launch { app.settings.setFloatingDownload(it) } },
-            ) { Toggle(s.floatingDownload, { scope.launch { app.settings.setFloatingDownload(it) } }) }
-            Line()
-            Entry(
-                "Hide Shorts", "Leaves only normal videos", Icons.Rounded.VisibilityOff,
-                Modifier.toggleable(s.hideShorts, null, if (s.glass) null else ripple(), role = Role.Switch) { scope.launch { app.settings.setHideShorts(it) } },
-            ) { Toggle(s.hideShorts, { scope.launch { app.settings.setHideShorts(it) } }) }
-            Line()
-            Entry("Ad rules", rulesNote ?: "Refresh themselves every day. Update them here if ads come back.", Icons.Rounded.Block) {
-                QuietButton(if (checkingRules) "Checking" else "Update", {
-                    checkingRules = true
-                    scope.launch {
-                        val ok = app.rules.refresh(force = true) == true
-                        if (ok) app.watch.rulesChanged()
-                        rulesNote = if (ok) "Updated just now." else "Couldn't update. Check your internet connection."
-                        checkingRules = false
-                    }
-                }, enabled = !checkingRules)
-            }
-            Line()
-            Entry("Clear YouTube data", if (cleared) "Cleared." else "Forgets what was watched, heard and searched for", Icons.Rounded.DeleteSweep) { QuietButton("Clear", { askClear = true }) }
-        }
-        if (askClear) BackDialog(
-            { askClear = false }, "Clear YouTube data?", "What plays now stops, and suggestions start from nothing. Your downloads, likes, subscriptions and playlists stay.",
-            confirm = { TextButton({ askClear = false; app.deck.close(); app.mine.forget(); app.tube.forget(); app.watch.clear(); cleared = true }) { Text("Clear") } },
-            dismiss = { TextButton({ askClear = false }) { Text("Keep it") } },
-        )
 
         Heading("Look")
         Group {
@@ -215,7 +186,7 @@ private fun SettingsList(s: AppSettings, onGuide: (() -> Unit)?, bottom: Padding
             }
             Entry("Show the intro again", null, Icons.Rounded.Slideshow, Modifier.pressable(RoundedCornerShape(0.dp)) { scope.launch { app.settings.setIntroDone(false) } }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }
         }
-        Text("TubeNest ${BuildConfig.VERSION_NAME}, for personal use", Modifier.padding(4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("TubeNest ${BuildConfig.VERSION_NAME}", Modifier.padding(4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -316,10 +287,11 @@ private fun <T> Pick(title: String, body: String, icon: ImageVector, options: Li
 private class Topic(val icon: ImageVector, val title: String, val body: String)
 
 private val topics = listOf(
-    Topic(Icons.Rounded.SmartDisplay, "YouTube and Music in TubeNest", "Tap YouTube or YouTube Music on Home. No account is needed. Play something, then tap Download under the video, or above the time bar of a song. While music plays small, a floating Download button does the same. Hold it and move it if it is in the way, or turn it off in Settings.\n\nThe sound goes on when you leave, open another app or lock the phone. Stop it with the cross in the bar at the bottom of TubeNest."),
-    Topic(Icons.Rounded.Swipe, "Moving around in the player", "Swipe the video down to make it small and keep searching. Tap it to make it large again, or swipe it away to close it. Swipe up, or turn the phone, for the full screen.\n\nDouble tap the left or right side to skip 10 seconds. Hold a finger on the video for double speed. The gear on the video has quality, speed, captions and a sleep timer.\n\nIn YouTube Music, swipe the cover sideways for the next song and up for what comes next."),
+    Topic(Icons.Rounded.SmartDisplay, "YouTube and Music in TubeNest", "Tap YouTube or YouTube Music on Home. No account is needed. Play something, then tap Download under the video, or above the time bar of a song. While music plays small, a floating Download button does the same. Hold it and move it if it is in the way.\n\nThe Music and YouTube buttons at the top lead from one to the other. In Settings, choose which of them TubeNest opens first.\n\nThe sound goes on when you leave, open another app or lock the phone. Stop it with the cross in the bar at the bottom of TubeNest."),
+    Topic(Icons.Rounded.Swipe, "Moving around in the player", "Swipe the video down to make it small and keep searching. Tap it to make it large again, or swipe it away to close it. Swipe up, or turn the phone, for the full screen.\n\nDouble tap the left or right side to skip 10 seconds. Hold a finger on the video for double speed. The gear on the video has quality, speed, captions and a sleep timer.\n\nIn YouTube Music, swipe the cover sideways for the next song and up for what comes next. Double tapping the cover skips 10 seconds, too."),
+    Topic(Icons.Rounded.Settings, "Settings of YouTube and Music", "Each has its own. In YouTube open You and tap the gear, in YouTube Music tap the gear at the top. There you can pause or clear the watch history and the search history, hide Shorts and turn off the floating Download button."),
     Topic(Icons.Rounded.Subscriptions, "Subscriptions, likes and playlists", "Subscribe, Like and Save work without an account and stay on this phone. Find them under You in YouTube and under Library in YouTube Music. Home suggests videos from what was watched here. Comments can be read, not written."),
-    Topic(Icons.Rounded.Block, "If ads come back", "YouTube changes often. In Settings, tap Update next to Ad rules, then close and open the video again. If that doesn't help, a newer TubeNest is needed."),
+    Topic(Icons.Rounded.Block, "If ads come back", "YouTube changes often. In the settings of YouTube or YouTube Music, tap Update ad rules, then close and open the video again. If that doesn't help, a newer TubeNest is needed."),
     Topic(Icons.Rounded.Share, "Download from the YouTube app", "Open a video in YouTube, tap Share and pick TubeNest. If you don't see it, tap More at the end of the row. The quality list opens over YouTube, and you can keep watching after you tap Download."),
     Topic(Icons.Rounded.TouchApp, "Download with a link", "Copy a video's link, open TubeNest and tap Paste link. Normal videos and Shorts both work."),
     Topic(Icons.AutoMirrored.Rounded.PlaylistPlay, "Whole playlists and albums", "Share a playlist from YouTube or YouTube Music, pick one quality and untick what you don't want. When you share a video from inside a playlist, tap Get the whole playlist. The files go in their own folder, numbered in the playlist's order. Watch later, Liked and endless mixes can't be downloaded."),

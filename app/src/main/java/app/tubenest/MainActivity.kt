@@ -35,6 +35,8 @@ import android.provider.MediaStore
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import app.tubenest.data.StartAt
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -42,6 +44,7 @@ class MainActivity : ComponentActivity() {
     private var playId by mutableLongStateOf(-1)
     /** Set when the notification of what YouTube plays was tapped. */
     private var toWatch by mutableStateOf(false)
+    private var ready by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         var loading = true
@@ -51,6 +54,7 @@ class MainActivity : ComponentActivity() {
         useFastestRefreshRate()
         if (savedInstanceState == null) read(intent)
         val app = App.of(this)
+        lifecycleScope.launch { begin(); ready = true }
         // Do the slow parts before the first video, but let the opening animation finish first.
         app.scope.launch { delay(1_500); runCatching { app.engine.warm() } }
         lifecycleScope.launch { delay(1_200); app.watch.warm(Site.YOUTUBE); delay(3_000); app.watch.warm(Site.MUSIC) }
@@ -59,6 +63,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by app.settings.flow.collectAsStateWithLifecycle(null)
             val s = settings ?: return@setContent
+            if (!ready) return@setContent
             loading = false
             TubeNestTheme(s) {
                 Adaptive {
@@ -67,7 +72,7 @@ class MainActivity : ComponentActivity() {
                         else {
                             val player = rememberPlayerState()
                             var link by rememberSaveable { mutableStateOf<String?>(null) }
-                            Main(app.watch, s, player) { link = it }
+                            Main(app.watch, s, player, { app.started = false }) { link = it }
                             link?.let { text ->
                                 DownloadSheet(text, s) { queued ->
                                     link = null
@@ -105,6 +110,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        if (ready) lifecycleScope.launch { begin() }
         contentResolver.registerContentObserver(MediaStore.Files.getContentUri("external"), true, filesChanged)
         App.of(this).queue.onAppVisible()
     }
@@ -112,6 +118,21 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         read(intent)
+    }
+
+    /** Opens the page that was chosen to come first, unless a notification leads elsewhere or something is open already. */
+    private suspend fun begin() {
+        val app = App.of(this)
+        if (app.started) return
+        val s = app.settings.flow.first()
+        app.started = true
+        if (!s.introDone || playId > 0 || toWatch || app.watch.open != null) return
+        when (s.startAt) { StartAt.TUBENEST -> {}; StartAt.YOUTUBE -> app.watch.show(Site.YOUTUBE); StartAt.MUSIC -> app.watch.show(Site.MUSIC) }
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) App.of(this).started = false
+        super.onDestroy()
     }
 
     private fun read(intent: Intent) {

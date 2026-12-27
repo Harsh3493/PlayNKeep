@@ -35,7 +35,9 @@ class App : Application(), SingletonImageLoader.Factory {
     val rules by lazy { RuleStore(this, settings) }
     val watch by lazy { Watch(this, rules) }
     val tube by lazy { Tube(watch) }
-    val mine by lazy { Mine(db.mine(), scope) }
+    val mine by lazy { Mine(db.mine(), scope).also { m -> scope.launch { settings.flow.collect { m.paused = it.paused } } } }
+    /** Whether the page that was chosen to come first has been opened. */
+    var started = false
     val suggest by lazy { Suggest(tube, mine) }
     /** Used from the main thread only. */
     val deck by lazy {
