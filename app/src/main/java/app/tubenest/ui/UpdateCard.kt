@@ -2,7 +2,9 @@ package app.tubenest.ui
 
 import android.content.Intent
 import android.text.format.DateUtils
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,12 +12,18 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Icon
@@ -26,7 +34,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import app.tubenest.App
@@ -66,12 +79,29 @@ fun UpdateButton(u: Update) {
 
 /** On Home, while there is a new version. */
 @Composable
-fun UpdateCard(u: Update, modifier: Modifier = Modifier) {
+fun UpdateCard(u: Update, modifier: Modifier = Modifier) = News(u, modifier.fillMaxWidth().card().padding(16.dp))
+
+/** The same over YouTube and Music, for those who start there and never see Home. Of glass, bending the page in [source], where the site is. */
+@Composable
+fun UpdateDialog(u: Update, source: GlassSource, modifier: Modifier = Modifier, onClose: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val glass = LocalGlass.current
+    BackHandler(onBack = onClose)
+    Box(modifier.fillMaxSize().background(Color.Black.copy(alpha = if (glass) 0.3f else 0.5f)).pointerInput(Unit) { detectTapGestures { onClose() } }.safeDrawingPadding().padding(24.dp), Alignment.Center) {
+        val shape = RoundedCornerShape(28.dp)
+        // Small words over any picture need a calmer pane than a bar does.
+        val pane = if (glass) Modifier.glass(source, 28.dp, blur = 22.dp, tint = glassTint(c).let { it.copy(alpha = it.alpha + 0.12f) }) else Modifier.clip(shape).background(c.surfaceContainerHigh)
+        News(u, Modifier.widthIn(max = 420.dp).fillMaxWidth().then(pane).pointerInput(Unit) { detectTapGestures { } }.semantics { paneTitle = "App update" }.testTag("updateDialog").verticalScroll(rememberScrollState()).padding(20.dp))
+    }
+}
+
+@Composable
+private fun News(u: Update, modifier: Modifier) {
     val release = u.release ?: return
     val c = MaterialTheme.colorScheme
     val context = LocalContext.current
     val app = App.of(context)
-    Column(modifier.fillMaxWidth().card().padding(16.dp), Arrangement.spacedBy(12.dp)) {
+    Column(modifier, Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.SystemUpdate, null, Modifier.size(24.dp), c.primary)
             Spacer(Modifier.width(14.dp))

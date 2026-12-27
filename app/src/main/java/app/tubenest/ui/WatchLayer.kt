@@ -61,6 +61,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,9 +88,11 @@ import androidx.compose.ui.zIndex
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.tubenest.App
 import app.tubenest.core.Site
 import app.tubenest.data.AppSettings
 import app.tubenest.data.Mine
+import app.tubenest.data.StartAt
 import app.tubenest.tube.Deck
 import app.tubenest.tube.Item
 import app.tubenest.tube.Suggest
@@ -321,6 +324,14 @@ fun WatchLayer(watch: Watch, tube: Tube, deck: Deck, mine: Mine, suggest: Sugges
             )
             if (large && !short && (!song || picture)) FullScreen(watch, state)
             Door(watch, onDownloads, Modifier.zIndex(2f))
+            // PlayNKeep's own Home has a card for it, but whoever starts here never sees that.
+            val update by App.of(context).updater.state.collectAsStateWithLifecycle()
+            var told by rememberSaveable { mutableStateOf("") }
+            val news = update.release?.version
+            if (site != null && s.startAt != StartAt.TUBENEST && !large && !asks && !floating.on && news != null && news != told && !update.waits(s)) {
+                val dialog = @Composable { UpdateDialog(update, source, Modifier.zIndex(3f)) { told = news } }
+                if (site == Site.MUSIC) MusicTheme(dialog) else dialog()
+            }
             val sheets = @Composable {
                 about?.let { (at, i) ->
                     val page = (nav.now.where as? Where.Own)?.page?.takeIf { p -> state.small && mine.has(p.list, at, i.id) }
