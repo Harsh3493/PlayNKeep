@@ -14,7 +14,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
@@ -114,11 +114,13 @@ fun TubeNestTheme(settings: AppSettings, content: @Composable () -> Unit) {
     }
     val view = LocalView.current
     val window = LocalActivity.current?.window
-    if (window != null) SideEffect {
+    // Not for every changed setting: YouTube's screens choose their own colour over this one.
+    if (window != null) DisposableEffect(window, dark) {
         WindowCompat.getInsetsController(window, view).apply {
             isAppearanceLightStatusBars = !dark
             isAppearanceLightNavigationBars = !dark
         }
+        onDispose {}
     }
     val d = LocalDensity.current
     val density = if (settings.largeControls) Density(d.density * 1.2f, d.fontScale) else d
