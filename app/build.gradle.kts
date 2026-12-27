@@ -6,7 +6,7 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
-// Phones by default. -Pabi=armeabi-v7a for older car units, -Pabi=any for one that runs everywhere.
+// Phones by default. -Pabi=armeabi-v7a for older car units, -Pabi=x86_64 for emulators, -Pabi=any for one that runs everywhere.
 val abis = providers.gradleProperty("abi").getOrElse("arm64-v8a").let { if (it == "any") listOf("arm64-v8a", "armeabi-v7a", "x86_64") else listOf(it) }
 
 android {
@@ -17,8 +17,8 @@ android {
         applicationId = "app.tubenest"
         minSdk = 26
         targetSdk = 36
-        versionCode = 22
-        versionName = "1.21"
+        versionCode = 26
+        versionName = "1.24.0"
         ndk { abiFilters += abis }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

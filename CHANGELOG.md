@@ -1,0 +1,60 @@
+# Changelog
+
+All notable changes, in the format of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow [Semantic Versioning](https://semver.org).
+
+## [Unreleased]
+
+## [1.24.0] - 2026-12-27
+### Added
+- YouTube and YouTube Music on tablets and turned phones: a bar at the side, several videos and songs next to each other, and the next videos beside the one that plays.
+- The song's page in landscape, with the cover beside the buttons, and in small windows, with a small cover.
+- An APK of its own for x86_64, and checksums for every release.
+
+### Changed
+- Search results fill their lines on wide screens.
+- In split screen and floating windows, the app no longer turns the screen or goes full screen by itself.
+- Songs are no longer forced upright.
+
+### Fixed
+- In low windows, TubeNest's Home shows both big buttons at once, and the song's buttons no longer run into the queue.
+- The Subscribe button is no longer cut off in narrow windows.
+
+## [1.23.1] - 2026-12-27
+### Added
+- Settings for YouTube and for YouTube Music of their own, with pausing and clearing each history.
+- A button that leads from one to the other, and a choice of what opens first.
+- Double tap on a song's cover skips 10 seconds.
+
+### Fixed
+- Suggestions while typing in YouTube Music, which stayed empty for some people.
+
+## [1.22] - 2026-12-27
+### Added
+- The queue rests half open under the cover and scrolls there, with the mix's filters above it, as in YouTube Music.
+
+## [1.21] - 2026-12-26
+### Changed
+- YouTube's screens follow the current YouTube app. The small video can be dragged to any corner.
+- Only one Download button is visible at a time.
+
+### Fixed
+- The app could end when a notification came too late.
+
+## [1.20] - 2026-12-26
+### Changed
+- Song page, queue, lyrics and menu follow YouTube Music. Both players stay under the finger while they shrink.
+
+## [1.19] - 2026-12-26
+### Added
+- Own screens for YouTube and YouTube Music instead of their web pages.
+- Subscriptions, likes, history, playlists and suggestions, kept on the device.
+
+## [1.18] - 2026-12-26
+### Added
+- YouTube and YouTube Music inside the app without ads, with background play and a floating Download button.
+
+## [1.17] - 2026-12-26
+First version in this repository: downloads of videos and MP3s, playlists, parts of videos, 5.1 sound, colour themes, Liquid Glass and Android Auto.
+
+[Unreleased]: https://github.com/Harsh3493/TubeNest/compare/v1.24.0...HEAD
+[1.24.0]: https://github.com/Harsh3493/TubeNest/releases/tag/v1.24.0

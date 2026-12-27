@@ -1,0 +1,23 @@
+TubeNest plays YouTube and YouTube Music without ads and without an account, in screens that look and work like the apps you know. Whatever plays can be saved to the phone.
+
+<b>Watch</b>
+* Home, search, channels, playlists and comments
+* Small player, full screen, double tap to skip, captions, speed and quality
+* Goes on in the background and with the screen off
+
+<b>Listen</b>
+* Song page, queue, lyrics, mixes, artists, albums and charts
+* Lock screen and headset buttons
+
+<b>Download</b>
+* Videos from 144p to 4K as MP4, songs as MP3
+* Whole playlists, or only a part of a video
+* Share a link from any app to TubeNest
+
+<b>Private</b>
+* Likes, subscriptions, history and playlists stay on the device
+* No analytics, no tracking, no server
+
+Works on phones, tablets and foldables, in split screen, and with Android Auto for downloaded music.
+
+TubeNest is not affiliated with YouTube or Google.

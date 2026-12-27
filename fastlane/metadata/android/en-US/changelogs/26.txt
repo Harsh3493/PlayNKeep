@@ -1,0 +1,4 @@
+* YouTube and YouTube Music on tablets and turned phones: a bar at the side, more next to each other, and the next videos beside the one that plays
+* The song page in landscape and in small windows
+* Split screen and floating windows no longer turn the screen
+* An APK for x86_64
